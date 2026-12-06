@@ -31,7 +31,9 @@
 // where it would go (each move is a FLIP: the cards step to their new places
 // and glide there). Over a target that takes it, the target lights up; let
 // go and the card flies onto it. Anywhere else, or on a target that refuses
-// it, it springs back to its place. A press that does not move is a tap: the
+// it, it springs back to its place. A short buzz marks a pick-up and a card
+// landing on a target (arcade.haptic: off when the player turned vibration
+// off in the arcade's Settings). A press that does not move is a tap: the
 // game's own click (playing the card) runs, so a tap and the keyboard play as
 // they always did. Under reduced motion nothing flies or glides.
 //
@@ -62,6 +64,7 @@
 		document.head.append(style);
 	}
 	const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+	const buzz = (ms) => window.arcade?.haptic?.(ms);
 	const inside = (r, x, y, pad) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
 
 	window.cardDrag = function cardDrag({ hand, card, group = null, newGroup = null, targets = () => [], sources = () => [], onDrop, onDraw, onArrange, onEnd }) {
@@ -125,6 +128,7 @@
 			hand.append(ghost);
 			held = { ghost, gap: from === "hand" ? node : null, dx: e.clientX - r.left, dy: e.clientY - r.top, over: null, vx: 0, tilt: 0, lastX: e.clientX, lastT: e.timeStamp, from, src, id, slot: null };
 			if (held.gap) held.gap.classList.add("cd-gap");
+			buzz(6);
 			move(e);
 		}
 
@@ -183,6 +187,7 @@
 			if (h.over) {
 				const ok = onDrop?.(h.id, h.over.name) !== false;
 				if (ok) {
+					buzz(12);
 					const r = h.over.el.getBoundingClientRect();
 					const g = h.ghost.getBoundingClientRect();
 					return fly(h.ghost, { left: r.left + (r.width - g.width / LIFT) / 2, top: r.top + (r.height - g.height / LIFT) / 2 }, settle);
