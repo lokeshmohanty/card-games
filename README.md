@@ -47,12 +47,26 @@ and open the link it prints for a game: the live arcade loads it from this
 folder. Edit, reload. **PLAY A BOT** to play alone; **INVITE A FRIEND** and
 open the invite in a second tab to play yourself.
 
+## Picking cards up
+
+The card games share one thing, the drag layer, `shared/cards.js`: pick a
+card up and it lifts under the finger, the hand slides apart to make room,
+and it drops onto the trick or the pile, or springs back; the stock and the
+discard pile can be dragged into the hand; Rummy's hand is groups. It also
+deals, flies other players' cards in from their seats and sweeps a trick to
+its taker. Each game draws its own cards and hands the elements over (29,
+Glowdown, Bridge and Rummy use it; a tap still plays everywhere). The arcade
+copies only a game's own folder, so each carries a checked-in copy,
+`cards.js`, written by `node shared/sync.mjs` — edit `shared/cards.js`,
+never a copy, then run it.
+
 ## Test
 
-The rules tests need nothing but Node:
+The rules tests need nothing but Node, and so does the check that every
+game's `cards.js` is still `shared/cards.js`:
 
 ```sh
-for t in */test-*.mjs; do node "$t" || exit 1; done
+node shared/sync.mjs --check && for t in */test-*.mjs; do node "$t" || exit 1; done
 ```
 
 And the arcade's own check, with a browser, from a checkout of
