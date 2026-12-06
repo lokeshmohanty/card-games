@@ -12,9 +12,10 @@ sibling [lokeshmohanty/web-games](https://github.com/lokeshmohanty/web-games).
 | Guess What | [`guess-what/`](guess-what) | 2–8 | A picture clue party game: everyone sees the picture but the guesser, who picks it from nine. Across phones (clues out loud or typed), or on one phone with people sharing it. 343 pictures in six categories (Emoji 11 or older, so Android 9 draws them), none repeated until all are seen |
 | 29 | [`twenty-nine/`](twenty-nine) | 4 | The traditional Indian trick-taking game: two partnerships, bids 16–28, a hidden trump shown on demand, J 3 · 9 2 · A 1 · 10 1; the pair rule as an option |
 | Bridge | [`bridge/`](bridge) | 4 | Contract bridge scored as Chicago: two partnerships, an auction from 1♣ to 7NT with doubles and redoubles, the dummy face up and played by the declarer, four deals with the vulnerability changing and part-scores carried towards game; 1, 2 or 3 Chicagos |
+| Rummy | [`rummy/`](rummy) | 2–6 | Indian Rummy, 13 cards: two packs and four jokers, a cut card's rank wild, sequences and sets, declare with two sequences (one pure); drops 20/40, a wrong show 80. Pool 101 or one deal. Drag to arrange, draw, discard and declare |
 
 Every game is multiplayer: alone, bots fill the other seats (they bid, play,
-give clues and guess). All four are SDK v2 **managed** games
+give clues and guess). All of them are SDK v2 **managed** games
 ([docs/sdk-v2.md](https://github.com/lokeshmohanty/games/blob/main/docs/sdk-v2.md)):
 the rules (`init / apply / view / turn / bot / result / snapshot / restore`)
 run on the host, and each phone sees only its own view — its own hand, the
@@ -63,7 +64,7 @@ just validate-game ../card-games/glowdown  # or every folder at once
 
 ## Ideas for later
 
-Suggested, not built: Bluff, Rummy, Kachuful (Judgement), Hearts.
+Suggested, not built: Bluff, Kachuful (Judgement), Hearts.
 
 ## Shipping a change
 

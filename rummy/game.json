@@ -1,0 +1,31 @@
+{
+  "sdk": 2,
+  "state": "managed",
+  "id": "rummy",
+  "name": "Rummy",
+  "title": "Rummy",
+  "blurb": "Indian Rummy, 13 cards: draw, discard, and lay down sequences and sets with a wild joker. Pool 101 or one deal.",
+  "description": "Two to six players, two packs and four jokers; a cut card makes its rank wild. Draw and discard to make sequences and sets, then declare with two sequences, one pure. Pool 101 knocks players out until one is left, or play one deal. Bots fill empty seats.",
+  "entry": "index.html",
+  "rules": "RULES.md",
+  "shape": "free",
+  "seats": {
+    "min": 2,
+    "max": 6
+  },
+  "bots": true,
+  "kind": "ffa",
+  "leaderboard": false,
+  "tags": [
+    "alone",
+    "party",
+    "cards"
+  ],
+  "categories": [
+    "strategy"
+  ],
+  "preview": "preview.gif",
+  "license": "MIT",
+  "author": "lokeshmohanty",
+  "repo": "https://github.com/lokeshmohanty/card-games"
+}
