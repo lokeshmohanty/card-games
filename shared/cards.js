@@ -22,6 +22,15 @@
 //   });
 //   drag.busy                     // a card is in the air (a game holds a re-render)
 //
+// And the cards' own motion, for any element a game has just drawn:
+//
+//   cardDrag.arrive(el, from, { delay, flip })  // el flies in from `from` (an element or a rect) to where
+//                                               // it now stands: a deal, a draw, another player's card
+//   cardDrag.deal(els, from)                    // each of els arrives from `from`, one after another
+//   cardDrag.sweep(els, to)                     // a finished trick gathered up and off to `to` (its taker)
+//
+// Each lands at a slight angle of its own, so no two deals look the same.
+//
 // ## How it feels
 //
 // A press that moves (MOVE_PX) picks the card up: a copy lifts off under the
@@ -268,6 +277,49 @@
 				return !!held;
 			},
 		};
+	};
+
+	// ---------------------------------------------------------- motion
+	const rectOf = (x) => (x && typeof x.getBoundingClientRect === "function" ? x.getBoundingClientRect() : x);
+	const tilt = (k = 1) => (Math.random() - 0.5) * 16 * k;
+	/** `el` flies in from `from` (element or rect) to its place; `flip`: it turns face up on the way. */
+	window.cardDrag.arrive = function arrive(el, from, { delay = 0, flip = false, ms = 320 } = {}) {
+		const a = rectOf(from);
+		if (!el || !a || reduced()) return null;
+		const b = el.getBoundingClientRect();
+		if (!b.width) return null;
+		const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+		const dy = a.top + a.height / 2 - (b.top + b.height / 2);
+		const k = Math.min(1, Math.max(0.3, a.width / b.width));
+		const start = `translate(${dx}px, ${dy}px) rotate(${tilt(2)}deg) scale(${k})${flip ? " perspective(600px) rotateY(180deg)" : ""}`;
+		const anim = el.animate(
+			[
+				{ transform: start, offset: 0 },
+				{ transform: `rotate(${tilt(0.4)}deg)${flip ? " perspective(600px) rotateY(0deg)" : ""}`, offset: 0.85 },
+				{ transform: "none" },
+			],
+			{ duration: ms, delay, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" },
+		);
+		if (delay) setTimeout(() => buzz(4), delay + ms * 0.8);
+		return anim;
+	};
+	/** Each of `els` arrives from `from`, one after another: a deal. */
+	window.cardDrag.deal = function deal(els, from, { gap = 45 } = {}) {
+		[...els].forEach((el, i) => window.cardDrag.arrive(el, from, { delay: i * gap, ms: 280 }));
+	};
+	/** A finished trick gathered to the middle and off to `to` (its taker), then hidden. */
+	window.cardDrag.sweep = function sweep(els, to, { ms = 380 } = {}) {
+		const b = rectOf(to);
+		if (!b || reduced()) return;
+		for (const el of els) {
+			const a = el.getBoundingClientRect();
+			const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+			const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+			el.animate(
+				[{ transform: "none", opacity: 1 }, { transform: `translate(${dx * 0.15}px, ${dy * 0.15}px) rotate(${tilt()}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0 }],
+				{ duration: ms, easing: "ease-in", fill: "forwards" },
+			);
+		}
 	};
 
 	/**

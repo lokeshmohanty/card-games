@@ -203,6 +203,7 @@ document.body.append(stage);
 // play it. A tap still plays. The order is this phone's own, kept for the
 // match; cards it has not placed go in by suit.
 let handOrder = null;
+let dealing = false; // the next hand drawn is dealt in
 let handLate = false; // a re-render held while a card is in the air
 const drag = cardDrag({
 	hand: handEl,
@@ -210,6 +211,7 @@ const drag = cardDrag({
 	group: ".tn-row",
 	targets: () => [{ el: trickEl, name: "trick", accepts: (id) => view?.phase === "play" && myTurn() && view.legal.includes(Number(id)) }],
 	onDrop: (id) => {
+		droppedKey = `${view.hand}:${me()}:${Number(id)}`;
 		arcade.act({ play: Number(id) });
 		return true;
 	},
@@ -342,14 +344,29 @@ function renderTable() {
 	const blank = () => el("div", "");
 	trickEl.replaceChildren();
 	const showing = holdTrick ?? { cards: v.trick, winner: null };
+	const arriving = [];
 	for (const p of showing.cards) {
 		const slot = el("div", `tn-slot s${place(p.seat)}${showing.winner === p.seat ? " win" : ""}`);
 		slot.append(face(p.card));
 		trickEl.append(slot);
+		// A card new to the trick flies in from its player's seat (yours,
+		// dragged, already flew there: cards.js).
+		const key = `${v.hand}:${p.seat}:${p.card}`;
+		if (!onTable.has(key)) {
+			onTable.add(key);
+			if (key !== droppedKey) arriving.push([slot, p.seat]);
+		}
 	}
 	if (holdTrick) trickEl.append(el("div", "tn-took", `${nameOf(holdTrick.winner)}${holdTrick.points ? ` +${holdTrick.points}` : ""}`));
 	tableEl.replaceChildren(blank(), seatBox(at[2]), blank(), seatBox(at[1]), trickEl, seatBox(at[3]), blank(), seatBox(at[0]), blank());
+	for (const [slot, seat] of arriving) cardDrag.arrive(slot, seat === me() ? handEl : seatEl(seat));
 }
+/** A seat's box on the table, for a card to fly from or to. */
+const seatEl = (i) => tableEl.querySelector(`.tn-seat[data-seat="${i}"]`);
+// The trick's cards already shown (so only a new one flies in), and the one
+// this phone just dropped there by hand.
+const onTable = new Set();
+let droppedKey = null;
 
 function renderBar() {
 	const v = view;
@@ -572,12 +589,25 @@ function render() {
 	renderBar();
 	renderHand();
 	renderNext();
+	if (dealing && !drag.busy && view.phase !== "setup") {
+		dealing = false;
+		const fresh = [...handEl.querySelectorAll(".tn-card")].filter((c) => !dealt.has(`${view.hand}:${c.dataset.card}`));
+		cardDrag.deal(fresh, seatEl(view.dealer) ?? tableEl);
+	}
+	for (const c of handEl.querySelectorAll(".tn-card")) dealt.add(`${view.hand}:${c.dataset.card}`);
 }
+const dealt = new Set(); // cards already dealt in, per hand
 
 arcade.on("view", ({ state }) => {
 	const before = view;
 	view = state;
-	if (!before || before.match !== state.match || before.hand !== state.hand) handOrder = null; // a new deal: by suit
+	// A new deal: by suit, and dealt (the cards fly from the dealer's seat).
+	if (!before || before.match !== state.match || before.hand !== state.hand) {
+		handOrder = null;
+		dealing = !!before;
+	}
+	// More cards in the hand (29 deals four, then four more after the bid): those are dealt too.
+	if (before && before.hand === state.hand && state.cards.length > before.cards.length) dealing = true;
 	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		holdTrick = null;
@@ -587,9 +617,14 @@ arcade.on("view", ({ state }) => {
 		holdTrick = state.lastTrick;
 		clearTimeout(holdTimer);
 		holdTimer = setTimeout(() => {
-			holdTrick = null;
-			render();
-			arcade.idle?.();
+			// The trick is gathered and goes to whoever took it.
+			const taker = holdTrick && seatEl(holdTrick.winner);
+			if (taker) cardDrag.sweep(trickEl.querySelectorAll(".tn-slot"), taker);
+			setTimeout(() => {
+				holdTrick = null;
+				render();
+				arcade.idle?.();
+			}, taker ? 380 : 0);
 		}, HOLD_MS);
 	}
 	if (state.phase === "bid" && before?.phase !== "bid") holdTrick = null;

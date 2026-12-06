@@ -28,6 +28,15 @@
 // would not fit stack over each other, each still showing 48px of its cards
 // (their corners), so a hand of 30 fits a 354x696 phone with eight players.
 //
+// ## Picking cards up
+//
+// Lokesh, 2026-12-06 ("make all interactions feel real"): cards.js (a copy of
+// shared/cards.js). Drag a card along the hand to put it where you like, onto
+// the pile to play it, or drag the deck into the hand to draw — the card goes
+// where it was let go. A tap still plays and draws. The pile is a real one:
+// the last few cards show under the top, each at its own angle, and another
+// player's card flies in from their chip; cards you draw fly in from the deck.
+//
 // ## The house rules, only the first time
 //
 // Lokesh, 2026-11-23 (as Ludo): the house-rules screen comes before the
@@ -99,8 +108,11 @@ style.textContent = `
 	.gd-row { height: var(--ch); align-items: stretch; }
 	.gd-card .gd-face { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); transition: transform 0.12s; }
 	.gd-card.ok .gd-face { transform: translateY(-7px); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
-	.gd-card:disabled { cursor: default; }
-	.gd-card:disabled .gd-face { filter: saturate(0.6); opacity: 0.72; }
+	.gd-card[aria-disabled="true"] { cursor: grab; }
+	.gd-card[aria-disabled="true"] .gd-face { filter: saturate(0.6); opacity: 0.72; }
+	/* The pile: the cards under the top, each at its own angle (renderTable). */
+	.gd-top .gd-face { position: absolute; inset: 0; }
+	.gd-top .gd-face.under { filter: brightness(0.92); }
 	.gd-card:focus-visible { outline: none; }
 	.gd-card:focus-visible .gd-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.gd-face { box-sizing: border-box; border-radius: 9px; border: 2px solid var(--suit); background: var(--surface);
@@ -290,11 +302,11 @@ const myTurn = () => !!view && view.phase === "play" && view.you >= 0 && view.tu
 const amHost = () => arcade.party?.host === arcade.party?.self;
 const SUIT_ORDER = { nova: 0, comet: 1, crystal: 2, orbit: 3, eclipse: 4 };
 const FACE_ORDER = (f) => (/^\d$/.test(f) ? Number(f) : { spark: 10, echo: 11, gift: 12, prism: 13, prism3: 14 }[f]);
-const sorted = (hand) =>
-	[...hand].sort((a, b) => {
-		const [x, y] = [GD.DECK[a], GD.DECK[b]];
-		return (x.s ? SUIT_ORDER[x.s] : 9) - (y.s ? SUIT_ORDER[y.s] : 9) || FACE_ORDER(x.f) - FACE_ORDER(y.f) || a - b;
-	});
+const bySuit = (a, b) => {
+	const [x, y] = [GD.DECK[a], GD.DECK[b]];
+	return (x.s ? SUIT_ORDER[x.s] : 9) - (y.s ? SUIT_ORDER[y.s] : 9) || FACE_ORDER(x.f) - FACE_ORDER(y.f) || a - b;
+};
+const sorted = (hand) => [...hand].sort(bySuit);
 
 /** An event in words. */
 function tell(e) {
@@ -357,6 +369,9 @@ function renderOthers() {
 }
 
 let lastTop = null;
+// The pile as it lies: the last few cards played, each at its own angle.
+let pile = []; // [{ id, rot }]
+const PILE_SHOWN = 4;
 function renderTable() {
 	const playing = view.phase !== "setup";
 	tableEl.style.visibility = playing ? "visible" : "hidden";
@@ -366,12 +381,26 @@ function renderTable() {
 	drawBtn.classList.toggle("mine", canDraw && (!view.legal.length || view.pending > 0));
 	drawBtn.setAttribute("aria-label", view.pending > 0 ? `Draw ${view.pending}` : `Draw a card (${view.drawCount} left)`);
 	if (view.top !== lastTop) {
-		topBox.replaceChildren();
-		if (view.top != null) {
-			const f = face(view.top);
-			if (lastTop != null) f.classList.add("land");
-			topBox.append(f);
-			topBox.setAttribute("aria-label", `On the pile: ${GD.nameOf(view.top)}`);
+		const landed = lastTop != null && view.top != null;
+		if (view.top == null) pile = [];
+		else if (pile.at(-1)?.id !== view.top) pile = [...pile, { id: view.top, rot: Math.round((Math.random() - 0.5) * 22) }].slice(-PILE_SHOWN);
+		topBox.replaceChildren(
+			...pile.map((p, i) => {
+				const f = face(p.id);
+				f.style.rotate = `${i === pile.length - 1 && pile.length === 1 ? 0 : p.rot}deg`;
+				if (i < pile.length - 1) f.classList.add("under");
+				return f;
+			}),
+		);
+		if (view.top != null) topBox.setAttribute("aria-label", `On the pile: ${GD.nameOf(view.top)}`);
+		const top = topBox.lastElementChild;
+		if (landed && top) {
+			// Who played it: theirs flies in from their chip; yours from the hand,
+			// unless you dragged it there (it is there already).
+			const by = [...view.log].reverse().find((e) => (e.kind === "play" || e.kind === "snap") && e.card === view.top)?.seat;
+			if (droppedTop === view.top) droppedTop = null;
+			else if (by != null) cardDrag.arrive(top, by === view.you ? handEl : others.querySelector(`[data-seat="${by}"]`), { ms: 300 });
+			else top.classList.add("land");
 		}
 		lastTop = view.top;
 	}
@@ -392,7 +421,8 @@ function renderTable() {
 
 /** The hand in rows, each card showing at least 44px of itself. */
 function renderHand() {
-	const ids = view.phase === "over" || view.phase === "play" ? sorted(view.hand) : [];
+	if (drag.busy) return;
+	const ids = view.phase === "over" || view.phase === "play" ? cardDrag.keepOrder(handOrder, view.hand, bySuit) : [];
 	const legal = new Set(picking ? [] : view.legal);
 	const W = Math.min(handEl.clientWidth || stage.clientWidth - 16, 640);
 	const GAP = 6;
@@ -425,10 +455,11 @@ function renderHand() {
 				b.dataset.card = String(id);
 				b.style.width = `${k === row.length - 1 ? cw : Math.min(step, cw)}px`;
 				if (k < row.length - 1 && step > cw) b.style.marginRight = `${step - cw}px`;
-				b.disabled = !legal.has(id) || view.phase !== "play";
+				// Not disabled: a card that does not play now can still be picked up and moved.
+				b.setAttribute("aria-disabled", String(!legal.has(id) || view.phase !== "play"));
 				b.setAttribute("aria-label", GD.nameOf(id) + (legal.has(id) ? "" : " (does not play now)"));
 				b.append(face(id));
-				b.addEventListener("click", () => choose(id));
+				b.addEventListener("click", () => legal.has(id) && view.phase === "play" && choose(id));
 				r.append(b);
 			});
 			return r;
@@ -551,6 +582,34 @@ function send(action) {
 }
 
 drawBtn.addEventListener("click", () => myTurn() && arcade.act({ draw: true }));
+
+// The hand in this phone's own order (dragged), cards it has not placed by
+// suit; where a drawn card should go (dragged off the deck); the card just
+// dropped on the pile (it is there already: no flight in).
+let handOrder = null;
+let drawAt = null;
+let droppedTop = null;
+const drag = cardDrag({
+	hand: handEl,
+	card: ".gd-card",
+	group: ".gd-row",
+	targets: () => [{ el: topBox, name: "pile", accepts: (id) => view?.phase === "play" && !picking && view.legal.includes(Number(id)) }],
+	sources: () => (drawBtn.disabled ? [] : [{ el: drawBtn, name: "deck", face: () => drawBtn }]),
+	onDrop: (id) => {
+		droppedTop = Number(id);
+		choose(Number(id));
+		return true;
+	},
+	onDraw: (_, at) => {
+		const rows = [...handEl.querySelectorAll(".gd-row")].map((r) => r.querySelectorAll(".gd-card").length);
+		drawAt = rows.slice(0, at.group).reduce((a, b) => a + b, 0) + at.index;
+		arcade.act({ draw: true });
+	},
+	onArrange: (groups) => {
+		handOrder = groups.flat().map(Number);
+	},
+	onEnd: () => render(),
+});
 passBtn.addEventListener("click", () => myTurn() && arcade.act({ pass: true }));
 
 // ------------------------------------------------------------ next game
@@ -628,6 +687,18 @@ function onView({ state }) {
 	const before = view;
 	view = state;
 	if (!before || before.match !== state.match) {
+		handOrder = null;
+		pile = [];
+	}
+	// Cards new to the hand: where a drag off the deck put them, and flown in from the deck.
+	const had = new Set(before?.match === state.match ? before.hand : []);
+	const gained = before?.match === state.match ? state.hand.filter((id) => !had.has(id)) : [];
+	if (gained.length && handOrder) {
+		const at = drawAt ?? handOrder.length;
+		handOrder = [...handOrder.slice(0, at), ...gained, ...handOrder.slice(at)];
+	}
+	drawAt = null;
+	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		lastTop = null;
 		picking = null;
@@ -653,6 +724,9 @@ function onView({ state }) {
 	if (state.phase === "play" && amHost()) keepHouse(state.house);
 	renderSetup();
 	render();
+	// A new game's hand is dealt off the deck.
+	if (state.phase === "play" && (!before || before.match !== state.match || before.phase === "setup") && !drag.busy) cardDrag.deal(handEl.querySelectorAll(".gd-card"), drawBtn);
+	else if (gained.length && !drag.busy) for (const id of gained) cardDrag.arrive(handEl.querySelector(`.gd-card[data-card="${id}"]`), drawBtn, { flip: true });
 	arcade.idle?.();
 }
 arcade.on("view", onView);
