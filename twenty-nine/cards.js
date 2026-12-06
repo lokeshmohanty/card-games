@@ -119,7 +119,10 @@
 			ghost.removeAttribute("id");
 			ghost.style.width = `${r.width}px`;
 			ghost.style.height = `${r.height}px`;
-			document.body.append(ghost);
+			// In the hand, not the body: a game sizes its cards with custom
+			// properties set on the hand, which the copy must still inherit.
+			// (Fixed, so it is out of the hand's flow; cardsIn skips it.)
+			hand.append(ghost);
 			held = { ghost, gap: from === "hand" ? node : null, dx: e.clientX - r.left, dy: e.clientY - r.top, over: null, vx: 0, tilt: 0, lastX: e.clientX, lastT: e.timeStamp, from, src, id, slot: null };
 			if (held.gap) held.gap.classList.add("cd-gap");
 			move(e);
