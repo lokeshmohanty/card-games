@@ -47,6 +47,9 @@ The host picks before the first game:
 Fives are wild. Asha holds A♥ 2♥ 3♥ (pure), 6♠ 7♠ 5♣ (the 5♣ stands in for the 8♠), 9♦ 9♣ 9♠, and Q♦ Q♣ Q♥ and the K♠. She draws the Q♠, which makes four queens, discards the K♠ and declares: two sequences, one pure, and every card in a meld. Ben holds 10-J-Q♣ (pure) and a set of kings, but no second sequence, so his kings count along with the rest of his cards.
 
 ## Controls
-- Tap the stock or the pile to draw; tap a card, then the pile, to discard.
-- Drag cards to arrange your hand into groups. A group that makes a meld is marked.
-- **DECLARE** and **DROP** appear when you may use them.
+- **Draw:** drag a card from the stock or the pile into your hand, to where it should go; or tap the stock or the pile.
+- **Arrange:** drag cards within a group, from one group to another, or onto **+** to start a new group. Or tap a card and use **◀ ▶** (the arrow keys work too) and **NEW GROUP**. Each group is labelled: *pure seq*, *seq*, *set*, or — when it is no meld. **SORT** lays your hand in its best melds.
+- **Discard:** drag a card onto the pile, or tap it, then **DISCARD** (or tap the pile).
+- **Declare:** drag your finishing card onto **FINISH**, or tap it, then **DECLARE**. FINISH and DECLARE light up when your groups and one loose card make a declaration. A declaration that would be wrong asks first, since it costs 80.
+- **DROP** shows its cost on your turn before you draw; tap it twice to drop.
+- After a deal everyone's hand is shown: melds, the cards that counted, and the totals. **NEXT DEAL** moves on, or the table moves on by itself after 15 seconds.

@@ -5,7 +5,7 @@
   "name": "Rummy",
   "title": "Rummy",
   "blurb": "Indian Rummy, 13 cards: draw, discard, and lay down sequences and sets with a wild joker. Pool 101 or one deal.",
-  "description": "Two to six players, two packs and four jokers. Draw and discard to make sequences and sets; a cut card makes its rank wild. Declare with two sequences, one pure, and the others count what is left in their hands. Pool 101 knocks players out until one is left, or play a single deal. Bots fill empty seats.",
+  "description": "Two to six players, two packs and four jokers; a cut card makes its rank wild. Draw and discard to make sequences and sets, then declare with two sequences, one pure. Pool 101 knocks players out until one is left, or play one deal. Bots fill empty seats.",
   "entry": "index.html",
   "rules": "RULES.md",
   "shape": "free",

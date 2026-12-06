@@ -167,6 +167,49 @@
 	}
 
 	/**
+	 * A meld in the order it reads: a sequence low to high with each joker in
+	 * the place it stands for (spare ones at the end, or the start past an
+	 * ace), a set its cards then its jokers. Anything else as it was.
+	 */
+	function orderGroup(ids, wild) {
+		const kind = classify(ids, wild);
+		const pos = (c, high) => (c % 13 === 0 && high ? 14 : (c % 13) + 1);
+		if (kind === "set") return [...ids.filter((c) => !isJoker(c, wild)), ...ids.filter((c) => isJoker(c, wild))];
+		if (kind !== "pure" && kind !== "impure") return [...ids];
+		// Which cards stand as themselves: all for a pure one, else the first way classify finds.
+		const printed = ids.filter(isPrinted);
+		const wilds = ids.filter((c) => !isPrinted(c) && rankOf(c) === wild);
+		const nat = ids.filter((c) => !isJoker(c, wild));
+		let selves = [...nat, ...wilds];
+		if (kind === "impure") {
+			for (let m = 0; m < 1 << wilds.length; m++) {
+				const as = [...nat, ...wilds.filter((_, j) => !((m >> j) & 1))];
+				if (fitsRun(as, ids.length - as.length)) {
+					selves = as;
+					break;
+				}
+			}
+		}
+		const jokers = [...printed, ...wilds.filter((c) => !selves.includes(c))];
+		// The ace high only where low does not fit (fitsRun's test, A as 1 first).
+		const fits = (h) => {
+			const p = selves.map((c) => pos(c, h));
+			return new Set(p).size === p.length && Math.max(...p) - Math.min(...p) + 1 <= ids.length;
+		};
+		const high = !fits(false);
+		const byPos = new Map(selves.map((c) => [pos(c, high), c]));
+		const lo = Math.min(...byPos.keys());
+		const hi = Math.max(...byPos.keys());
+		const out = [];
+		for (let p = lo; p <= hi; p++) out.push(byPos.has(p) ? byPos.get(p) : jokers.shift());
+		while (jokers.length) {
+			if (lo + out.length - 1 < 14) out.push(jokers.shift());
+			else out.unshift(jokers.shift());
+		}
+		return out;
+	}
+
+	/**
 	 * Whether `groups` is a declaration of `hand` (the thirteen cards): every
 	 * card in one group, every group a meld, two sequences or more, one pure.
 	 * { ok, kinds, reason }.
@@ -351,7 +394,7 @@
 					groups[g].push(j);
 					kinds[g] = classify(groups[g], wild);
 				}
-				return { cost, groups, kinds, dead: left };
+				return { cost, groups: groups.map((g) => orderGroup(g, wild)), kinds, dead: left };
 			},
 		};
 	}
@@ -984,6 +1027,6 @@
 
 	globalThis.rummyRules = {
 		SUITS, SUIT_NAMES, SUIT_MARKS, RANKS, VALUES, PRINTED, CARDS, HAND, FIRST_DROP, MIDDLE_DROP, FULL_COUNT, POOL, MODES, MODE_NAMES, MIN_SEATS, MAX_SEATS, DEFAULT_HOUSE,
-		cleanHouse, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, rng, fitsRun, fitsSet, classify, declaration, solver, count, findDeclaration, game,
+		cleanHouse, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, rng, fitsRun, fitsSet, classify, orderGroup, declaration, solver, count, findDeclaration, game,
 	};
 })();

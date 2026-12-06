@@ -304,6 +304,18 @@ console.log("\nmelds: sets");
 	check(`every group of three and four from a pool, three wild ranks: the rules agree with brute force (${agree}/${all})`, agree === all);
 }
 
+console.log("\nmelds in the order they read");
+{
+	const o = (txt, wild) => R.orderGroup(Cs(txt), wild).map(nameOf).join(" ");
+	check("a sequence low to high", o("4h Ah 2h 3h 5h", "6") === "A♥ 2♥ 3♥ 4♥ 5♥");
+	check("the ace high after a K", o("Qh Ah Kh Jh", "9") === "J♥ Q♥ K♥ A♥");
+	check("a joker in the gap it fills", o("Ac 4c 2c X0 6h", "6") === "A♣ 2♣ Joker 4♣ 6♥");
+	check("a spare joker before an ace-high run", o("Kh X0 Ah", "9") === "Joker K♥ A♥");
+	check("a wild card in its own place stays there", o("9h 8h 10h", "9") === "8♥ 9♥ 10♥");
+	check("a set: its cards, then the jokers", o("7s X0 7h", "9") === "7♠ 7♥ Joker");
+	check("the arrangements the rules give are in that order", count(Cs("4h Ah 2h 3h 5h Kd Kc Ks 9s 8s 10s 2c 3d"), "6").groups.every((g) => JSON.stringify(g) === JSON.stringify(R.orderGroup(g, "6"))));
+}
+
 console.log("\na declaration");
 {
 	const hand = Cs("Ah 2h 3h 5s 6s X0 8s 7d 7c 7h Kd Kc Ks");
