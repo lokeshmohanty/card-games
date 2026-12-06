@@ -36,6 +36,7 @@ Contract bridge, scored as Chicago. Four players in two partnerships: North and 
 North deals and opens 1♥, and South raises to 4♥. Everyone passes: North is the declarer in 4♥, and South is the dummy. East leads, and South's hand goes face up. North plays from both hands and takes ten tricks. That is 120 in trick points, enough for a game: 420 on deal 1. If North–South had stopped in 2♥ and made ten tricks, they would score 120 (60 for the contract and 60 for two overtricks), and carry 60 towards their next game.
 
 ## Controls
-- In the auction, tap a bid, **PASS**, **DOUBLE** or **REDOUBLE**. Calls you may not make are greyed out.
-- In the play, play a card from your hand. As the declarer, play the dummy's cards on the dummy's turn. Cards you may play are raised and outlined.
-- **NEXT DEAL** moves on, or the table moves on by itself after a few seconds.
+- **The auction.** The middle of the table shows every call so far, in four columns: N, E, S and W. To bid, tap a level (1–7), then a suit or **NT**. Or tap **PASS**, **X** (double) or **XX** (redouble). Calls you may not make are greyed out.
+- **Your cards.** Drag a card along your hand to put it where you like; a new deal starts sorted ♠ ♥ ♣ ♦. To play, drag a card onto the trick, or tap it. The cards you may play are raised and outlined.
+- **The dummy.** Once the opening lead is down, the dummy's hand lies face up across the top. If you are the declarer, it is outlined when it is the dummy's turn. Drag its card onto the trick, or tap it. The top line says whether you are playing from your hand or the dummy.
+- **Between deals.** A summary shows the score of the deal. **NEXT DEAL** moves on, or the table moves on by itself after a few seconds.

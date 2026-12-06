@@ -45,9 +45,9 @@
 //
 // Game and part-scores are Chicago's, the only scoring (Lokesh, 2026-12-06:
 // standard Chicago, no duplicate-style option): the contract's trick points
-// of a side carry from deal to deal, and the deal that brings them to 100 or more is a game, worth 300, or 500
-// when that side is vulnerable on that deal. A game by either side wipes out
-// both sides' part-scores. A part-score made on the fourth deal that does not
+// of a side carry from deal to deal, and the deal that brings them to 100
+// or more is a game, worth 300, or 500 when that side is vulnerable on that
+// deal. A game by either side wipes out both sides' part-scores. A part-score made on the fourth deal that does not
 // complete a game scores 100; part-scores made earlier score nothing of their
 // own. A new Chicago starts clear. (Wikipedia: "A part-score on the final
 // deal which does not complete a game receives a level bonus of 100 points"
