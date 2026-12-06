@@ -1,0 +1,30 @@
+{
+  "sdk": 2,
+  "state": "managed",
+  "id": "bridge",
+  "name": "Bridge",
+  "title": "Bridge",
+  "blurb": "Contract bridge for two partnerships, scored as Chicago: bid, declare with the dummy face up, and play four deals.",
+  "description": "Four players in two partnerships. Bid a contract from 1♣ to 7NT, double and redouble; the declarer plays their own hand and the dummy's, laid face up after the opening lead. Chicago scoring over four deals, with the vulnerability changing each deal and part-scores carried towards game. Bots bid a natural system and fill empty seats.",
+  "entry": "index.html",
+  "rules": "RULES.md",
+  "shape": "free",
+  "seats": {
+    "min": 4,
+    "max": 4
+  },
+  "bots": true,
+  "kind": "teams",
+  "leaderboard": false,
+  "tags": [
+    "alone",
+    "party",
+    "cards"
+  ],
+  "categories": [
+    "strategy"
+  ],
+  "license": "MIT",
+  "author": "lokeshmohanty",
+  "repo": "https://github.com/lokeshmohanty/card-games"
+}
