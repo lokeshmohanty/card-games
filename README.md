@@ -11,9 +11,10 @@ sibling [lokeshmohanty/web-games](https://github.com/lokeshmohanty/web-games).
 | Glowdown | [`glowdown/`](glowdown) | 2–8 | A shedding game with a deck of its own: five suits of the night sky (Nova, Comet, Crystal, Orbit, Eclipse), numbers 1–8, SPARK +1, ECHO, GIFT and PRISMs; 60 cards, five each, placed by cards left. House rules the host switches on: stack sparks, snap, prisms pass hands, draw until you can play |
 | Guess What | [`guess-what/`](guess-what) | 2–8 | A picture clue party game: everyone sees the picture but the guesser, who picks it from nine. Across phones (clues out loud or typed), or on one phone with people sharing it. 343 pictures in six categories (Emoji 11 or older, so Android 9 draws them), none repeated until all are seen |
 | 29 | [`twenty-nine/`](twenty-nine) | 4 | The traditional Indian trick-taking game: two partnerships, bids 16–28, a hidden trump shown on demand, J 3 · 9 2 · A 1 · 10 1; the pair rule as an option |
+| Bridge | [`bridge/`](bridge) | 4 | Contract bridge scored as Chicago: two partnerships, an auction from 1♣ to 7NT with doubles and redoubles, the dummy face up and played by the declarer, four deals with the vulnerability changing and part-scores carried towards game; 1, 2 or 3 Chicagos |
 
 Every game is multiplayer: alone, bots fill the other seats (they bid, play,
-give clues and guess). All three are SDK v2 **managed** games
+give clues and guess). All four are SDK v2 **managed** games
 ([docs/sdk-v2.md](https://github.com/lokeshmohanty/games/blob/main/docs/sdk-v2.md)):
 the rules (`init / apply / view / turn / bot / result / snapshot / restore`)
 run on the host, and each phone sees only its own view — its own hand, the
