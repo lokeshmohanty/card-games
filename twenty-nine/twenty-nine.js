@@ -88,8 +88,8 @@ style.textContent = `
 	.tn-card { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; height: var(--hh); }
 	.tn-card .tn-face { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); transition: transform 0.12s; }
 	.tn-card.ok .tn-face { transform: translateY(-7px); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
-	.tn-card:disabled { cursor: default; }
-	.tn-card:disabled .tn-face { opacity: 0.72; }
+	.tn-card[aria-disabled="true"] { cursor: grab; }
+	.tn-card[aria-disabled="true"] .tn-face { opacity: 0.72; }
 	.tn-card:focus-visible { outline: none; }
 	.tn-card:focus-visible .tn-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.tn-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
@@ -197,6 +197,30 @@ nextEl.hidden = true;
 nextEl.setAttribute("aria-label", "The next game");
 stage.append(statusEl, board, mid, handEl, nextEl);
 document.body.append(stage);
+
+// Picking cards up (cards.js, a copy of shared/cards.js; Lokesh, 2026-12-06):
+// drag a card along the hand to put it where you like, or onto the trick to
+// play it. A tap still plays. The order is this phone's own, kept for the
+// match; cards it has not placed go in by suit.
+let handOrder = null;
+let handLate = false; // a re-render held while a card is in the air
+const drag = cardDrag({
+	hand: handEl,
+	card: ".tn-card",
+	group: ".tn-row",
+	targets: () => [{ el: trickEl, name: "trick", accepts: (id) => view?.phase === "play" && myTurn() && view.legal.includes(Number(id)) }],
+	onDrop: (id) => {
+		arcade.act({ play: Number(id) });
+		return true;
+	},
+	onArrange: (groups) => {
+		handOrder = groups.flat().map(Number).filter((id) => id !== view?.aside);
+	},
+	onEnd: () => {
+		handLate = false;
+		render();
+	},
+});
 let sheet = null;
 
 let view = null;
@@ -376,7 +400,9 @@ function renderBar() {
 const SUIT_ORDER = { spades: 0, hearts: 1, clubs: 2, diamonds: 3 };
 function renderHand() {
 	const v = view;
-	let ids = [...v.cards].sort((a, b) => SUIT_ORDER[TN.suitOf(a)] - SUIT_ORDER[TN.suitOf(b)] || TN.order(a) - TN.order(b));
+	if (drag.busy) return void (handLate = true);
+	const bySuit = (a, b) => SUIT_ORDER[TN.suitOf(a)] - SUIT_ORDER[TN.suitOf(b)] || TN.order(a) - TN.order(b);
+	let ids = cardDrag.keepOrder(handOrder, [...v.cards], bySuit);
 	if (v.aside != null && v.aside >= 0) ids.push(v.aside);
 	if (v.phase === "setup") ids = [];
 	const picking = v.phase === "trump" && myTurn();
@@ -405,12 +431,13 @@ function renderHand() {
 				b.dataset.card = String(id);
 				b.style.width = `${k === row.length - 1 ? cw : Math.min(step, cw)}px`;
 				if (k < row.length - 1 && step > cw) b.style.marginRight = `${step - cw}px`;
-				b.disabled = !legal.has(id);
+				// Not disabled: an unplayable card can still be picked up and moved.
+				b.setAttribute("aria-disabled", String(!legal.has(id)));
 				b.setAttribute("aria-label", `${TN.rankOf(id)} of ${TN.SUIT_NAMES[TN.suitOf(id)]}${laid ? " (laid aside: the trump)" : ""}`);
 				const f = face(id);
 				if (laid) f.classList.add("laid");
 				b.append(f);
-				b.addEventListener("click", () => arcade.act(picking ? { trump: id } : { play: id }));
+				b.addEventListener("click", () => legal.has(id) && arcade.act(picking ? { trump: id } : { play: id }));
 				r.append(b);
 			});
 			return r;
@@ -550,6 +577,7 @@ function render() {
 arcade.on("view", ({ state }) => {
 	const before = view;
 	view = state;
+	if (!before || before.match !== state.match || before.hand !== state.hand) handOrder = null; // a new deal: by suit
 	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		holdTrick = null;
