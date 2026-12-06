@@ -134,11 +134,11 @@ console.log("\nsetup and the deal");
 {
 	const g = game({ isHost: (id) => id === "p0" });
 	g.init({ seats: seatsOf(), seed: 4, match: 0, first: "p1" });
-	check("it opens on setup: one Chicago, Chicago scoring", v(g).phase === "setup" && v(g).house.rounds === 1 && v(g).house.scoring === "chicago");
+	check("it opens on setup: one Chicago, and that is the only rule", v(g).phase === "setup" && JSON.stringify(v(g).house) === '{"rounds":1}');
 	check("only the host sets the rules", g.apply({ action: { house: { rounds: 2 } }, by: "p2" }) === "the host sets the rules");
-	check("a number of Chicagos not offered is refused; so is an unknown rule", g.apply({ action: { house: { rounds: 4 } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { honours: true } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { scoring: "rubber" } }, by: "p0" }) === "no such rule");
+	check("a number of Chicagos not offered is refused; so is an unknown rule", g.apply({ action: { house: { rounds: 4 } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { honours: true } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { scoring: "duplicate" } }, by: "p0" }) === "no such rule");
 	check("moves wait for the deal", g.apply({ action: P, by: "p1" }) === "wait for the deal");
-	g.apply({ action: { house: { rounds: 2, scoring: "duplicate" } }, by: "p0" });
+	g.apply({ action: { house: { rounds: 2 } }, by: "p0" });
 	g.apply({ action: { start: true }, by: "p0" });
 	const w = v(g, "p1");
 	const all = [0, 1, 2, 3].flatMap((i) => g.snapshot().s.hands[i]);
@@ -287,11 +287,19 @@ console.log("\ntricks with and without trumps, in the play");
 	check("an overruff: West's 4♥ beats East's 3♥", v(g).lastTrick.winner === 3);
 }
 
-console.log("\nthe score of a contract (duplicate values, Wikipedia \"Bridge scoring\")");
+console.log("\nthe score of a contract (the published duplicate totals, Wikipedia \"Bridge scoring\")");
 {
+	// The contract's items are checked against the well-known duplicate totals: those add a
+	// game bonus (300 or 500) to a contract worth 100 by itself, and 50 to any other made.
+	// Chicago gives the same deal, alone and before deal 4, that total less the 50.
 	const D = (txt, vul, tricks) => {
 		const m = /^([1-7])(c|d|h|s|nt)(x{0,2})$/.exec(txt);
-		return dealPoints({ level: +m[1], strain: { c: "clubs", d: "diamonds", h: "hearts", s: "spades", nt: "nt" }[m[2]], doubled: m[3].length, vul, tricks, scoring: "duplicate" });
+		const o = { level: +m[1], strain: { c: "clubs", d: "diamonds", h: "hearts", s: "spades", nt: "nt" }[m[2]], doubled: m[3].length, vul, tricks };
+		const c = scoreContract(o);
+		const r = dealPoints(o);
+		const dup = c.made ? c.below + c.overtricks + c.slam + c.insult + (c.below >= 100 ? (vul ? 500 : 300) : 50) : c.penalty;
+		const chicagoOk = r.points === (c.made && c.below < 100 ? dup - 50 : dup);
+		return { made: c.made, points: chicagoOk ? dup : NaN };
 	};
 	const made = [
 		["1nt", false, 7, 90],
@@ -368,7 +376,7 @@ console.log("\nthe score of a contract (duplicate values, Wikipedia \"Bridge sco
 
 console.log("\nChicago: game and part-scores");
 {
-	const D = (o) => dealPoints({ scoring: "chicago", ...o });
+	const D = (o) => dealPoints(o);
 	let r = D({ level: 2, strain: "spades", tricks: 8 });
 	check("a part-score on deals 1–3 scores its trick points only, and carries", r.points === 60 && r.part === 0 && r.game === 0 && r.carried === 60);
 	r = D({ level: 2, strain: "hearts", tricks: 8, carried: 60 });
@@ -387,8 +395,6 @@ console.log("\nChicago: game and part-scores");
 	check("2♥ doubled made: a game by itself (470)", r.isGame && r.points === 470);
 	r = D({ level: 4, strain: "spades", tricks: 9, carried: 60, vul: true });
 	check("a contract that fails: penalty, part-score unchanged", !r.made && r.points === 100 && r.carried === 60);
-	check("duplicate-style: a part-score 50, nothing carried", dealPoints({ level: 2, strain: "spades", tricks: 8, carried: 60, scoring: "duplicate" }).points === 110 && dealPoints({ level: 2, strain: "spades", tricks: 8, carried: 60, scoring: "duplicate" }).carried === 0);
-	check("duplicate-style: no 100 on deal 4", dealPoints({ level: 1, strain: "clubs", tricks: 7, last: true, scoring: "duplicate" }).points === 70);
 }
 
 console.log("\nChicago: vulnerability, the deal going round, the round's total");
@@ -442,10 +448,6 @@ console.log("\nChicago: vulnerability, the deal going round, the round's total")
 	two.apply({ action: { next: w.hand }, by: "p0" });
 	w = v(two);
 	check("deal 5: the second Chicago, its first deal, nobody vulnerable, the next dealer", w.deal === 5 && w.round === 2 && w.inRound === 1 && JSON.stringify(w.vul) === "[false,false]" && w.dealer === 0);
-	// Duplicate-style scoring through the game: no carry.
-	const dup = table(null, { scoring: "duplicate" });
-	scoreDeal(dup, { level: 2, strain: "spades", declarer: 0, won: 7, winner: 0 });
-	check("duplicate-style through the game: 2♠ made is 110, nothing carried", v(dup).score[0] === 110 && JSON.stringify(v(dup).partials) === "[0,0]");
 }
 
 console.log("\nsecrecy");
@@ -656,9 +658,9 @@ console.log("\nmany bot-only Chicagos");
 	let vulOk = 0;
 	let dealerOk = 0;
 	const runs = [];
-	for (let seed = 1; seed <= 200; seed++) runs.push({ seed, house: { rounds: 1, scoring: "chicago" } });
-	for (let seed = 201; seed <= 230; seed++) runs.push({ seed, house: { rounds: 3, scoring: "chicago" } });
-	for (let seed = 231; seed <= 260; seed++) runs.push({ seed, house: { rounds: 2, scoring: "duplicate" } });
+	for (let seed = 1; seed <= 200; seed++) runs.push({ seed, house: { rounds: 1 } });
+	for (let seed = 201; seed <= 230; seed++) runs.push({ seed, house: { rounds: 3 } });
+	for (let seed = 231; seed <= 260; seed++) runs.push({ seed, house: { rounds: 2 } });
 	for (const { seed, house } of runs) {
 		const g = game({ last: () => house });
 		g.init({ seats: seatsOf(true), seed: seed * 7919, match: 0 });
@@ -693,7 +695,7 @@ console.log("\nmany bot-only Chicagos");
 		const want = w.score[0] === w.score[1] ? 1 : 2;
 		if (r.ranking.length !== want) errors++;
 	}
-	check(`${finished} of ${runs.length} matches finished (1, 2 and 3 Chicagos; both scorings)`, finished === runs.length);
+	check(`${finished} of ${runs.length} matches finished (1, 2 and 3 Chicagos)`, finished === runs.length);
 	check("no bot call or play was refused", refused === 0, `${refused}`);
 	check("no exception", errors === 0, `${errors}`);
 	check("turn() never names the dummy's own seat", dummyNamed === 0, `${dummyNamed}`);
@@ -737,18 +739,18 @@ console.log("\nthe rules: only the first time");
 	let g = game();
 	g.init({ seats: seatsOf(true), seed: 1, match: 0, first: "p0" });
 	let w = v(g);
-	check("one person and three bots, nothing kept: straight into the auction, one Chicago", w.phase === "auction" && w.house.rounds === 1 && w.house.scoring === "chicago" && w.counts.every((n) => n === 13));
-	g = game({ last: () => ({ rounds: 3, scoring: "duplicate" }) });
+	check("one person and three bots, nothing kept: straight into the auction, one Chicago", w.phase === "auction" && w.house.rounds === 1 && w.counts.every((n) => n === 13));
+	g = game({ last: () => ({ rounds: 3, scoring: "duplicate" }) }); // an old phone's kept "scoring" is dropped
 	g.init({ seats: seatsOf(true), seed: 1, match: 0 });
-	check("…with the rules last played on this device", v(g).phase === "auction" && v(g).house.rounds === 3 && v(g).house.scoring === "duplicate");
+	check("…with the rules last played on this device", v(g).phase === "auction" && JSON.stringify(v(g).house) === '{"rounds":3}');
 	for (const [label, kept, want] of [
-		["junk", 42, { rounds: 1, scoring: "chicago" }],
-		["rounds not offered", { rounds: 9, scoring: "duplicate" }, { rounds: 1, scoring: "duplicate" }],
-		["wrong types", { rounds: "2", scoring: 1 }, { rounds: 1, scoring: "chicago" }],
+		["junk", 42, { rounds: 1 }],
+		["rounds not offered", { rounds: 9 }, { rounds: 1 }],
+		["wrong types", { rounds: "2" }, { rounds: 1 }],
 	]) {
 		const k = game({ last: () => kept });
 		k.init({ seats: seatsOf(true), seed: 1, match: 0 });
-		check(`kept rules that are ${label}: the defaults where they are wrong`, v(k).house.rounds === want.rounds && v(k).house.scoring === want.scoring, JSON.stringify(v(k).house));
+		check(`kept rules that are ${label}: the defaults where they are wrong`, JSON.stringify(v(k).house) === JSON.stringify(want), JSON.stringify(v(k).house));
 	}
 	const broken = game({
 		last: () => {
@@ -772,12 +774,12 @@ console.log("\nthe rules: only the first time");
 		if (v(g).phase === "deal-over") g.apply({ action: { next: v(g).hand }, by: "p0" });
 	}
 	check("(the match is over: one Chicago)", v(g).phase === "over");
-	check("at the end, the next game is this one's rules", g.nextGame().house.rounds === 1 && g.nextGame().house.scoring === "chicago");
-	check("setNext refuses what is not offered", g.setNext({ rounds: 5 }) === "no such rule" && g.setNext({ scoring: "imps" }) === "no such rule" && g.setNext([]) === "no such rule");
-	check("setNext (CHANGE at the end) takes rounds and scoring", g.setNext({ rounds: 2 }) == null && g.setNext({ scoring: "duplicate" }) == null && g.nextGame().house.rounds === 2 && g.nextGame().house.scoring === "duplicate");
+	check("at the end, the next game is this one's rules", JSON.stringify(g.nextGame().house) === '{"rounds":1}');
+	check("setNext refuses what is not offered", g.setNext({ rounds: 5 }) === "no such rule" && g.setNext({ scoring: "duplicate" }) === "no such rule" && g.setNext([]) === "no such rule");
+	check("setNext (CHANGE at the end) takes the number of Chicagos", g.setNext({ rounds: 3 }) == null && g.setNext({ rounds: 2 }) == null && JSON.stringify(g.nextGame().house) === '{"rounds":2}');
 	g.init({ seats: seatsOf(), seed: 2, match: 1, first: "p1" });
 	w = v(g);
-	check("PLAY AGAIN: straight into the auction with the rules picked at the end (four people too)", w.phase === "auction" && w.house.rounds === 2 && w.house.scoring === "duplicate" && w.dealer === 1 && JSON.stringify(w.score) === "[0,0]" && w.history.length === 0);
+	check("PLAY AGAIN: straight into the auction with the rules picked at the end (four people too)", w.phase === "auction" && w.house.rounds === 2 && w.dealer === 1 && JSON.stringify(w.score) === "[0,0]" && w.history.length === 0);
 	const heir = game();
 	heir.restore({ snapshot: JSON.parse(JSON.stringify(g.snapshot())) });
 	heir.init({ seats: seatsOf(), seed: 3, match: 2, first: "p2" });

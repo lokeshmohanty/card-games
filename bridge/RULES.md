@@ -30,7 +30,6 @@ Contract bridge, scored as Chicago. Four players in two partnerships: North and 
 - **A part-score on deal 4** that does not complete a game adds **100**. Part-scores on earlier deals earn nothing extra. The next Chicago starts clean.
 - Honours are not scored.
 - The side with the higher total wins; equal totals are a draw. The host picks **1, 2 or 3** Chicagos; 1 to begin with.
-- The host may pick **duplicate-style** scoring instead. Each deal stands alone: a contract worth 100 or more trick points by itself is a game (300 or 500), and any other contract made scores 50. Nothing carries over, and there is no 100 on deal 4.
 - The host picks the rules before the first game only. **PLAY AGAIN** keeps them; at the end, **CHANGE** on the host's screen picks them for the next game. Playing alone against bots, the game starts straight away with the rules you last played.
 
 ## Example

@@ -43,9 +43,9 @@
 // undoubled, doubled 100, 200, 200 then 300 each not vulnerable and 200 then
 // 300 each vulnerable, redoubled twice that.
 //
-// Game and part-scores are Chicago's (the host's "scoring": "chicago", the
-// default): the contract's trick points of a side carry from deal to deal,
-// and the deal that brings them to 100 or more is a game, worth 300, or 500
+// Game and part-scores are Chicago's, the only scoring (Lokesh, 2026-12-06:
+// standard Chicago, no duplicate-style option): the contract's trick points
+// of a side carry from deal to deal, and the deal that brings them to 100 or more is a game, worth 300, or 500
 // when that side is vulnerable on that deal. A game by either side wipes out
 // both sides' part-scores. A part-score made on the fourth deal that does not
 // complete a game scores 100; part-scores made earlier score nothing of their
@@ -54,13 +54,6 @@
 // and, after a game, "No part-score of either side may thereafter be counted
 // toward game"; pagat agrees, "there is no bonus for any part scores made in
 // earlier hands".) Honours are not scored.
-//
-// The host may pick duplicate-style Chicago instead ("scoring": "duplicate";
-// the variant Wikipedia describes): every deal stands alone, a game is a
-// contract worth 100 or more trick points by itself (300 or 500), and any
-// other contract made scores 50; nothing carries over and there is no 100
-// on deal 4. Passed-out deals are dealt again here too (VERIFY: neither
-// source says how duplicate-style Chicago treats a passed-out deal).
 //
 // The match is one Chicago, or the host picks 2 or 3 (`ROUNDS`). The higher
 // total wins; equal totals are a draw. The deal moves on every game, and the
@@ -98,7 +91,6 @@
 	const SEAT_MARKS = ["N", "E", "S", "W"];
 	const SIDE_NAMES = ["North–South", "East–West"];
 	const ROUNDS = [1, 2, 3];
-	const SCORINGS = ["chicago", "duplicate"];
 	const DEALS = 4; // a Chicago
 	const LOG = 16;
 
@@ -157,8 +149,8 @@
 		return x * doubled; // redoubled: twice the doubled schedule
 	}
 	/**
-	 * A contract played: everything but game and part-score bonuses, which
-	 * depend on the scoring (`dealPoints`). `doubled` 0, 1 or 2; `tricks` the
+	 * A contract played: everything but the game and part-score bonuses,
+	 * which depend on the Chicago (`dealPoints`). `doubled` 0, 1 or 2; `tricks` the
 	 * declarer's side's.
 	 */
 	function scoreContract({ level, strain, doubled = 0, vul = false, tricks }) {
@@ -182,32 +174,25 @@
 	}
 	/**
 	 * A deal's score. `carried`: the declarer's side's part-score from earlier
-	 * deals of this Chicago (Chicago scoring only); `last`: the fourth deal of
+	 * deals of this Chicago; `last`: the fourth deal of
 	 * a Chicago. Returns the contract's items plus `game` and `part` bonuses,
 	 * `points` (to the declarer's side when made, to the defenders when not)
 	 * and `carried` (the declarer's side's part-score after the deal; 0 after
 	 * a game, when both sides' are wiped out).
 	 */
-	function dealPoints({ level, strain, doubled = 0, vul = false, tricks, carried = 0, last = false, scoring = "chicago" }) {
+	function dealPoints({ level, strain, doubled = 0, vul = false, tricks, carried = 0, last = false }) {
 		const c = scoreContract({ level, strain, doubled, vul, tricks });
 		let game = 0;
 		let part = 0;
 		let after = carried;
 		let isGame = false;
 		if (c.made) {
-			if (scoring === "duplicate") {
-				isGame = c.below >= 100;
-				if (isGame) game = vul ? 500 : 300;
-				else part = 50;
+			after = carried + c.below;
+			isGame = after >= 100;
+			if (isGame) {
+				game = vul ? 500 : 300;
 				after = 0;
-			} else {
-				after = carried + c.below;
-				isGame = after >= 100;
-				if (isGame) {
-					game = vul ? 500 : 300;
-					after = 0;
-				} else if (last) part = 100;
-			}
+			} else if (last) part = 100;
 		}
 		const points = c.made ? c.below + c.overtricks + c.slam + c.insult + game + part : c.penalty;
 		return { ...c, game, part, isGame, points, carried: after };
@@ -253,16 +238,16 @@
 	/** High cards and a point a card beyond four in a suit. */
 	const totalPoints = (hand) => hcp(hand) + lengths(hand).reduce((t, n) => t + Math.max(0, n - 4), 0);
 
-	const DEFAULT_HOUSE = { rounds: 1, scoring: "chicago" };
-	/** The rules from anything (kept on a phone, carried over): rounds and scoring offered; the rest the defaults. */
+	const DEFAULT_HOUSE = { rounds: 1 };
+	/** The rules from anything (kept on a phone, carried over): a number of Chicagos offered, else the default. */
 	function cleanHouse(h) {
 		const ok = h && typeof h === "object" && !Array.isArray(h);
-		return { rounds: ok && ROUNDS.includes(h.rounds) ? h.rounds : DEFAULT_HOUSE.rounds, scoring: ok && SCORINGS.includes(h.scoring) ? h.scoring : DEFAULT_HOUSE.scoring };
+		return { rounds: ok && ROUNDS.includes(h.rounds) ? h.rounds : DEFAULT_HOUSE.rounds };
 	}
 	/** Why `patch` is not a change of the rules; null when it is. */
 	function houseProblem(patch) {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) return "no such rule";
-		for (const [k, v] of Object.entries(patch)) if (!((k === "rounds" && ROUNDS.includes(v)) || (k === "scoring" && SCORINGS.includes(v)))) return "no such rule";
+		for (const [k, v] of Object.entries(patch)) if (!(k === "rounds" && ROUNDS.includes(v))) return "no such rule";
 		return null;
 	}
 
@@ -460,12 +445,12 @@
 			const side = sideOf(s.declarer);
 			const k = inRound();
 			const v = vul();
-			const r = dealPoints({ level: c.level, strain: c.strain, doubled: c.doubled, vul: v[side], tricks: s.tricks[side], carried: s.partials[side], last: k === DEALS - 1, scoring: s.house.scoring });
+			const r = dealPoints({ level: c.level, strain: c.strain, doubled: c.doubled, vul: v[side], tricks: s.tricks[side], carried: s.partials[side], last: k === DEALS - 1 });
 			const to = r.made ? side : 1 - side;
 			const points = [0, 0];
 			points[to] = r.points;
 			s.score[to] += r.points;
-			if (r.made && s.house.scoring === "chicago") {
+			if (r.made) {
 				if (r.isGame) s.partials = [0, 0];
 				else s.partials[side] = r.carried;
 			}
@@ -1464,7 +1449,7 @@
 						{ label: "Contracts made", value: s.history.filter((h) => h.made).length },
 						{ label: SIDE_NAMES[0], value: s.score[0] },
 						{ label: SIDE_NAMES[1], value: s.score[1] },
-						{ label: "Scoring", value: s.house.scoring === "chicago" ? "Chicago" : "Duplicate-style" },
+						{ label: "Chicagos", value: s.house.rounds },
 					],
 				};
 			},
@@ -1518,7 +1503,6 @@
 		SEAT_MARKS,
 		SIDE_NAMES,
 		ROUNDS,
-		SCORINGS,
 		DEALS,
 		suitOf,
 		rankOf,
