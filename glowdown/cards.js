@@ -60,7 +60,7 @@
 
 	const CSS = `
 	.cd-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; transform-origin: 50% 60%;
-		filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.28)); will-change: transform; }
+		filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.28)); will-change: transform; } /* theme-exempt: a shadow is dark in every theme */
 	.cd-gap { visibility: hidden; }
 	.cd-over { outline: 2px dashed var(--accent, currentColor); outline-offset: 4px; border-radius: 10px; }
 	.cd-hand-live { touch-action: none; }
