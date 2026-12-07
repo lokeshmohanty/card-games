@@ -13,7 +13,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const GAMES = ["twenty-nine", "glowdown", "bridge", "rummy"];
+const GAMES = ["twenty-nine", "bridge", "rummy"];
 const HEADER = "// generated from shared/cards.js — edit there, then: node shared/sync.mjs\n";
 
 const source = HEADER + readFileSync(new URL("./cards.js", import.meta.url), "utf8");
