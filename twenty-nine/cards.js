@@ -137,7 +137,8 @@
 				const b = c.getBoundingClientRect();
 				const dx = a.left - b.left;
 				const dy = a.top - b.top;
-				if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "ease-out" });
+				// Added to the card's own transform, so a fanned card keeps its angle as it slides.
+				if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: SLIDE_MS, easing: "ease-out", composite: "add" });
 			}
 		}
 
