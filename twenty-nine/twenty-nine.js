@@ -16,7 +16,18 @@
 //
 // The cards are drawn here in markup and SVG from the theme: the four suits'
 // shapes, hearts and diamonds in the theme's first player colour, spades and
-// clubs in ink, so a suit reads by its shape first.
+// clubs in ink, so a suit reads by its shape first; an index in two corners.
+//
+// The table at a glance (Lokesh, 2026-12-07: "improvise the ui/ux of card
+// games"): the trick on a felt (cards.js `cd-felt`), each played card edged
+// in its player's colour, the winner glowing before the sweep; a ring round
+// the seat whose turn it is; a round D on the dealer, a "bid 18" chip on the
+// bidder; the trump at the top left, its suit once this phone knows it, a
+// face-down card (`cd-back`) until then, a SHOW TRUMP button when it may be
+// asked for. Your hand is fanned (`cardDrag.fan`), what does not play now
+// sitting lower, and a tap on such a card says why ("Follow suit: ♠") from
+// this phone's view (the host still decides). SORT and LAST TRICK sit in the
+// table's bottom corners; a tap on the trick also shows the last one.
 
 //
 // The rules (the pair, the hands to win) are asked only before the first
@@ -45,37 +56,67 @@ style.textContent = `
 	.tn-status small { display: block; font-family: var(--font-body); font-size: 0.8rem; color: var(--ink-2); text-shadow: none; }
 	.tn-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 0.8rem; color: var(--ink-2); max-width: 640px; }
 	.tn-board b { color: var(--ink); font-family: var(--font-mono); }
-	.tn-board .tr { display: inline-flex; align-items: center; gap: 3px; }
-	.tn-board .tr svg { width: 15px; height: 15px; }
 	.tn-mid { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 	.tn-table { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto auto; align-items: center;
 		justify-items: center; gap: 4px; width: 100%; max-width: 520px; }
-	.tn-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--rule);
+	.tn-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--rule);
 		background: var(--surface); font-size: 0.8rem; color: var(--ink-2); max-width: 100%; box-sizing: border-box; min-width: 0; }
 	.tn-seat .nm { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; max-width: 100%; }
 	.tn-seat .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6.5em; }
 	.tn-seat .nm svg { width: 16px; height: 16px; flex: none; }
 	.tn-seat .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 	.tn-seat .tag { font-family: var(--font-mono); font-size: 0.75rem; padding: 0 4px; border-radius: 4px; border: 1px solid var(--rule); color: var(--ink-2); }
-	.tn-seat .tag.bid { border-color: var(--accent-2); color: var(--ink); }
-	.tn-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 10px var(--glow); padding: 3px 5px; }
+	.tn-seat .tag.bid { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 0 6px; }
+	.tn-seat .tag.n { display: inline-flex; align-items: center; gap: 3px; }
+	.tn-mini.cd-back { display: inline-block; width: 10px; height: 14px; border-width: 1px; border-radius: 2px; box-shadow: none; box-sizing: border-box; flex: none; }
+	/* Whose turn: a ring round the seat, breathing out (still under reduced motion). */
+	.tn-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent), 0 0 14px var(--glow); padding: 3px 5px; }
+	.tn-seat.on::after { content: ""; position: absolute; inset: -7px; border-radius: 15px; border: 2px solid var(--accent); pointer-events: none; animation: tn-ring 1.4s ease-out infinite; }
+	@keyframes tn-ring { from { opacity: 0.9; transform: scale(0.97); } to { opacity: 0; transform: scale(1.1); } }
 	.tn-seat.on .nm::before { content: "▸"; color: var(--accent); }
 	.tn-seat.gone { opacity: 0.6; }
-	.tn-trick { position: relative; width: var(--tw); height: var(--th); }
+	/* The dealer's button, as on a poker table. */
+	.tn-d { position: absolute; left: -8px; top: -8px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ink);
+		background: var(--surface); color: var(--ink); font: 800 12px/16px var(--font-display); text-align: center; box-shadow: 0 1px 3px var(--scrim); z-index: 1; }
+	.tn-trick { position: relative; width: var(--tw); height: var(--th); --pad: 4px; }
+	.tn-trick[role="button"] { cursor: pointer; }
+	.tn-trick:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.tn-slot { position: absolute; width: var(--cw); height: var(--ch); }
-	.tn-slot.s0 { left: calc(50% - var(--cw) / 2); bottom: 0; }
-	.tn-slot.s2 { left: calc(50% - var(--cw) / 2); top: 0; }
-	.tn-slot.s1 { left: 0; top: calc(50% - var(--ch) / 2); }
-	.tn-slot.s3 { right: 0; top: calc(50% - var(--ch) / 2); }
-	.tn-slot .tn-face { width: 100%; height: 100%; animation: tn-in 0.22s ease-out; }
+	.tn-slot.s0 { left: calc(50% - var(--cw) / 2); bottom: var(--pad); }
+	.tn-slot.s2 { left: calc(50% - var(--cw) / 2); top: var(--pad); }
+	.tn-slot.s1 { left: var(--pad); top: calc(50% - var(--ch) / 2); }
+	.tn-slot.s3 { right: var(--pad); top: calc(50% - var(--ch) / 2); }
+	/* A played card carries its player's colour as its edge. */
+	.tn-slot .tn-face { width: 100%; height: 100%; animation: tn-in 0.22s ease-out; border: 2.5px solid var(--seat, var(--rule)); }
 	.tn-slot.win .tn-face { box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--glow); }
+	.tn-trick.held .tn-slot.win .tn-face { animation: tn-win 0.45s ease-in-out 3 alternate; }
 	@keyframes tn-in { from { transform: scale(1.15); opacity: 0.3; } }
-	@media (prefers-reduced-motion: reduce) { .tn-slot .tn-face { animation: none; } }
+	@keyframes tn-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
+	@media (prefers-reduced-motion: reduce) { .tn-slot .tn-face, .tn-trick.held .tn-slot.win .tn-face, .tn-seat.on::after { animation: none; } }
+	.tn-trick.peek .tn-slot { opacity: 0.85; }
 	.tn-took { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 0.8rem; color: var(--ink); background: var(--surface);
 		border: 1px solid var(--accent); border-radius: 8px; padding: 2px 6px; white-space: nowrap; z-index: 2; }
 	.tn-aside { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--ink-2); }
-	.tn-aside .mini { width: 18px; height: 26px; border-radius: 3px; border: 1px solid var(--accent-2); background: var(--surface-2); }
+	.tn-aside .mini.cd-back { width: 14px; height: 20px; border-width: 1px; border-radius: 3px; box-shadow: none; box-sizing: border-box; }
+	/* The corners of the table: the trump (top left), SORT and LAST TRICK (bottom). */
+	.tn-trump { display: flex; align-items: center; gap: 5px; padding: 3px 7px; min-width: 44px; min-height: 44px; max-width: 100%; box-sizing: border-box;
+		border-radius: 10px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2); font: 700 0.75rem/1.1 var(--font-display); text-align: left; }
+	.tn-trump svg { width: 28px; height: 28px; flex: none; }
+	.tn-trump .back { position: relative; width: 24px; height: 34px; flex: none; display: grid; place-items: center; box-sizing: border-box; }
+	.tn-trump .back b { font: 800 14px/18px var(--font-display); color: var(--ink); background: var(--surface); border-radius: 50%; width: 18px; height: 18px; text-align: center; }
+	.tn-trump .face { position: relative; display: grid; place-items: center; }
+	.tn-trump .lock { position: absolute; right: -6px; bottom: -3px; width: 14px; height: 14px; color: var(--ink-2); background: var(--surface); border-radius: 50%; }
+	.tn-trump.known { border-color: var(--accent-2); }
+	button.tn-trump { cursor: pointer; border: 2px solid var(--accent); color: var(--ink); position: relative; }
+	button.tn-trump::after { content: ""; position: absolute; inset: -5px; border-radius: 13px; border: 2px solid var(--accent); pointer-events: none; animation: tn-ring 1.4s ease-out infinite; }
+	@media (prefers-reduced-motion: reduce) { button.tn-trump::after { animation: none; } }
+	.tn-tool { min-width: 44px; min-height: 44px; max-width: 100%; padding: 2px 8px; border-radius: 10px; border: 2px solid var(--rule); background: var(--surface);
+		color: var(--ink); font: 700 0.75rem/1.15 var(--font-display); cursor: pointer; box-sizing: border-box; }
+	.tn-tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 	.tn-said { font-size: 0.85rem; color: var(--ink-2); text-align: center; min-height: 1.3em; max-width: 520px; }
+	.tn-said.why { color: var(--ink); font-weight: 700; animation: tn-why 0.3s ease-out; }
+	@keyframes tn-why { from { transform: scale(1.08); } }
+	@media (prefers-reduced-motion: reduce) { .tn-said.why { animation: none; } }
 	.tn-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; min-height: 44px; max-width: 520px; }
 	.tn-btn { min-width: 64px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface);
 		color: var(--ink); font: 700 0.9rem var(--font-display); cursor: pointer; }
@@ -83,7 +124,7 @@ style.textContent = `
 	.tn-btn:disabled { opacity: 0.5; cursor: default; }
 	.tn-bids { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 5px; justify-content: center; width: 100%; max-width: 360px; }
 	.tn-bids .tn-btn { min-width: 44px; width: 44px; padding: 0; font-family: var(--font-mono); }
-	.tn-hand { width: 100%; max-width: 640px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 8px; }
+	.tn-hand { width: 100%; max-width: 640px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 10px; }
 	.tn-row { display: flex; justify-content: center; }
 	.tn-card { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; height: var(--hh); }
 	.tn-card .tn-face { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); transition: transform 0.12s; }
@@ -94,11 +135,13 @@ style.textContent = `
 	.tn-card:focus-visible .tn-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.tn-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
 		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; }
+	/* Indices in two corners: rank and suit top left, and turned round bottom right. */
 	.tn-face .ix { position: absolute; left: 4px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1; font: 700 15px var(--font-display); color: var(--suit); }
+	.tn-face .ix.end { left: auto; top: auto; right: 4px; bottom: 3px; transform: rotate(180deg); }
 	.tn-face .ix svg { width: 13px; height: 13px; margin-top: 2px; }
-	.tn-face .mid { position: absolute; inset: 30% 12% 10% 22%; display: grid; place-items: center; }
+	.tn-face .mid { position: absolute; inset: 24% 20%; display: grid; place-items: center; }
 	.tn-face .mid svg { width: 80%; height: auto; max-height: 100%; }
-	.tn-face .pts { position: absolute; right: 4px; bottom: 2px; font: 600 12px var(--font-mono); color: var(--ink-2); }
+	.tn-face .pts { position: absolute; left: 4px; bottom: 2px; font: 600 12px var(--font-mono); color: var(--ink-2); }
 	.tn-face.laid { outline: 2px dashed var(--accent-2); outline-offset: -5px; }
 	.tn-sheet { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; padding: 64px 12px 12px; }
 	.tn-panel { background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 16px; width: min(100%, 360px); box-shadow: 0 0 24px var(--glow);
@@ -156,9 +199,11 @@ function face(id) {
 	f.style.setProperty("--suit", SUIT_VAR[suit]);
 	const ix = el("span", "ix", TN.rankOf(id));
 	ix.append(svg(SUIT_ART[suit]));
+	const end = ix.cloneNode(true);
+	end.classList.add("end");
 	const mid = el("div", "mid");
 	mid.append(svg(SUIT_ART[suit]));
-	f.append(mid, ix);
+	f.append(mid, ix, end);
 	const p = TN.pointsOf(id);
 	if (p) f.append(el("span", "pts", `${p}pt`));
 	f.setAttribute("aria-hidden", "true");
@@ -175,6 +220,7 @@ const MARKS = [
 // shape inside, so seats never differ by colour alone. Suits keep theirs.
 let seatCols = [];
 const seatIdx = (seat) => seatCols[seat] ?? seat % 8;
+const seatVar = (seat) => `var(--p${seatIdx(seat) + 1})`;
 function seatMark(seat) {
 	const m = svg(`<circle cx="8" cy="8" r="7.5" fill="var(--p${seatIdx(seat) + 1})"/><g style="color: var(--bg)">${MARKS[seat % 4]}</g>`, "0 0 16 16");
 	m.dataset.mark = String(seat);
@@ -189,7 +235,7 @@ statusEl.setAttribute("role", "status");
 const board = el("div", "tn-board");
 const mid = el("div", "tn-mid");
 const tableEl = el("div", "tn-table");
-const trickEl = el("div", "tn-trick");
+const trickEl = el("div", "tn-trick cd-felt");
 trickEl.setAttribute("aria-label", "The trick");
 const said = el("div", "tn-said");
 said.setAttribute("aria-live", "polite");
@@ -297,14 +343,10 @@ function renderBoard() {
 	const mine = v.you >= 0 ? TN.sideOf(v.you) : 0;
 	score.append(document.createTextNode(`${sideName(mine)} `), el("b", "", String(v.score[mine])), document.createTextNode(` – `), el("b", "", String(v.score[1 - mine])), document.createTextNode(` ${sideName(1 - mine).toLowerCase()} · first to ${v.house.goal}`));
 	parts.push(score);
+	// The trump is the badge on the table (trumpBadge); the board says the bid.
 	if (v.bidder >= 0 && v.phase !== "bid") {
 		const t = el("span", "tr");
-		t.append(document.createTextNode(`Bid ${v.bid} · Trump `));
-		if (v.trump) {
-			const g = svg(SUIT_ART[v.trump]);
-			g.style.color = SUIT_VAR[v.trump];
-			t.append(g, document.createTextNode(TN.SUIT_NAMES[v.trump] + (v.revealed ? "" : " (only you know)")));
-		} else t.append(document.createTextNode("hidden"));
+		t.append(document.createTextNode("Bid "), el("b", "", String(v.bid)));
 		parts.push(t);
 	}
 	if (v.phase === "play" || v.phase === "hand-over" || v.phase === "over") {
@@ -322,19 +364,29 @@ function seatBox(i) {
 	const nm = el("div", "nm");
 	nm.append(seatMark(i), el("span", "", nameOf(i)));
 	const tags = el("div", "tags");
-	if (i !== v.you) tags.append(el("span", "tag", `${v.counts[i]} cards`));
-	if (v.dealer === i) tags.append(el("span", "tag", "dealer"));
+	if (i !== v.you) {
+		// Its cards, face down: a back and how many.
+		const n = el("span", "tag n");
+		n.append(el("span", "tn-mini cd-back"), document.createTextNode(String(v.counts[i])));
+		n.title = `${v.counts[i]} cards`;
+		tags.append(n);
+	}
+	if (v.dealer === i) {
+		const d = el("span", "tn-d", "D");
+		d.dataset.dealer = "1";
+		box.append(d);
+	}
 	if (v.phase === "bid") {
 		const said = [...v.bids].reverse().find((b) => b.seat === i);
 		if (said) tags.append(el("span", `tag${said.bid ? " bid" : ""}`, said.bid ? `bid ${said.bid}` : "pass"));
 	} else if (v.bidder === i) tags.append(el("span", "tag bid", `bid ${v.bid}`));
 	if (v.bidder === i && v.aside != null) {
 		const a = el("span", "tn-aside");
-		a.append(el("span", "mini"), document.createTextNode("trump"));
+		a.append(el("span", "mini cd-back"), document.createTextNode("trump"));
 		tags.append(a);
 	}
 	box.append(nm, tags);
-	box.title = `${nameOf(i)} — ${sideName(TN.sideOf(i))}`;
+	box.title = `${nameOf(i)} — ${sideName(TN.sideOf(i))}${i !== v.you ? `, ${v.counts[i]} cards` : ""}${v.dealer === i ? ", the dealer" : ""}`;
 	return box;
 }
 const playing = () => ["bid", "trump", "play"].includes(view.phase);
@@ -348,12 +400,19 @@ function renderTable() {
 	const at = [0, 1, 2, 3].map((k) => (me() + k) % 4); // bottom, left, top, right
 	const blank = () => el("div", "");
 	trickEl.replaceChildren();
-	const showing = holdTrick ?? { cards: v.trick, winner: null };
+	if (!canPeek()) peek = false;
+	const peeking = peek && !holdTrick;
+	const showing = holdTrick ?? (peeking ? v.lastTrick : { cards: v.trick, winner: null });
+	trickEl.classList.toggle("held", !!holdTrick);
+	trickEl.classList.toggle("peek", peeking);
 	const arriving = [];
 	for (const p of showing.cards) {
 		const slot = el("div", `tn-slot s${place(p.seat)}${showing.winner === p.seat ? " win" : ""}`);
+		slot.dataset.seat = String(p.seat);
+		slot.style.setProperty("--seat", seatVar(p.seat));
 		slot.append(face(p.card));
 		trickEl.append(slot);
+		if (peeking) continue;
 		// A card new to the trick flies in from its player's seat (yours,
 		// dragged, already flew there: cards.js).
 		const key = `${v.hand}:${p.seat}:${p.card}`;
@@ -363,8 +422,132 @@ function renderTable() {
 		}
 	}
 	if (holdTrick) trickEl.append(el("div", "tn-took", `${nameOf(holdTrick.winner)}${holdTrick.points ? ` +${holdTrick.points}` : ""}`));
-	tableEl.replaceChildren(blank(), seatBox(at[2]), blank(), seatBox(at[1]), trickEl, seatBox(at[3]), blank(), seatBox(at[0]), blank());
+	else if (peeking) trickEl.append(el("div", "tn-took", `Last: ${nameOf(v.lastTrick.winner)}${v.lastTrick.points ? ` +${v.lastTrick.points}` : ""}`));
+	// The trick is a button while there is a last trick to peek at.
+	if (canPeek()) {
+		trickEl.setAttribute("role", "button");
+		trickEl.tabIndex = 0;
+		trickEl.setAttribute("aria-label", peeking ? "The last trick: tap to close" : "The trick: tap to see the last one");
+		trickEl.setAttribute("aria-pressed", String(peeking));
+	} else {
+		trickEl.removeAttribute("role");
+		trickEl.removeAttribute("tabindex");
+		trickEl.removeAttribute("aria-pressed");
+		trickEl.setAttribute("aria-label", "The trick");
+	}
+	tableEl.replaceChildren(trumpBadge(), seatBox(at[2]), blank(), seatBox(at[1]), trickEl, seatBox(at[3]), sortTool(), seatBox(at[0]), peekTool());
 	for (const [slot, seat] of arriving) cardDrag.arrive(slot, seat === me() ? handEl : seatEl(seat));
+}
+/** The trump, top left: its suit once this phone knows it; a face-down card until then, which asks for it when that is allowed. */
+function trumpBadge() {
+	const v = view;
+	if (v.bidder < 0 || v.phase === "bid") return el("div", "");
+	const ask = v.phase === "play" && myTurn() && v.canReveal;
+	const b = el(ask ? "button" : "div", `tn-trump${v.trump ? " known" : ""}`);
+	b.dataset.trump = v.trump ?? "hidden";
+	if (v.trump) {
+		const f = el("span", "face");
+		const g = svg(SUIT_ART[v.trump]);
+		g.style.color = SUIT_VAR[v.trump];
+		f.append(g);
+		if (!v.revealed) {
+			const lock = svg(LOCK);
+			lock.classList.add("lock");
+			f.append(lock);
+		}
+		b.append(f, document.createTextNode(ask ? "SHOW" : v.revealed ? "TRUMP" : "ONLY YOU"));
+		b.title = `The trump: ${TN.SUIT_NAMES[v.trump]}${v.revealed ? "" : " (only you know it)"}`;
+	} else {
+		const back = el("span", "back cd-back");
+		back.append(el("b", "", "?"));
+		b.append(back, document.createTextNode(ask ? "SHOW" : "TRUMP"));
+		b.title = ask ? "Show the trump" : "The trump is hidden";
+	}
+	if (ask) {
+		b.type = "button";
+		b.setAttribute("aria-label", "Show the trump");
+		b.addEventListener("click", () => arcade.act({ reveal: true }));
+	} else {
+		b.setAttribute("role", "img");
+		b.setAttribute("aria-label", b.title);
+	}
+	return b;
+}
+const LOCK = '<rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/>';
+
+// SORT: the hand by suit, then rank, forgetting how this phone arranged it.
+function sortTool() {
+	const v = view;
+	if (!playing() || v.you < 0 || v.cards.length < 2) return el("div", "");
+	const b = el("button", "tn-tool tn-sort", "SORT");
+	b.type = "button";
+	b.setAttribute("aria-label", "Sort your cards by suit, then rank");
+	b.addEventListener("click", () => {
+		handOrder = null;
+		glide(handEl, renderHand);
+	});
+	return b;
+}
+// LAST TRICK: the trick before this one, on the table until tapped again.
+let peek = false;
+const canPeek = () => !!view && view.phase === "play" && !!view.lastTrick && !holdTrick;
+function togglePeek() {
+	if (!canPeek()) return;
+	peek = !peek;
+	render();
+}
+function peekTool() {
+	if (!canPeek()) return el("div", "");
+	const b = el("button", "tn-tool tn-peek", peek ? "CLOSE" : "LAST TRICK");
+	b.type = "button";
+	b.setAttribute("aria-pressed", String(peek));
+	b.setAttribute("aria-label", peek ? "Close the last trick" : "Show the last trick");
+	b.addEventListener("click", togglePeek);
+	return b;
+}
+trickEl.addEventListener("click", () => trickEl.getAttribute("role") === "button" && togglePeek());
+trickEl.addEventListener("keydown", (e) => {
+	if (trickEl.getAttribute("role") !== "button" || (e.key !== "Enter" && e.key !== " ")) return;
+	e.preventDefault();
+	togglePeek();
+});
+/** Redraw `box`'s cards with `change`, each card gliding from where it stood (its fan kept: the move is added to it). */
+function glide(box, change) {
+	const before = new Map([...box.querySelectorAll("[data-card]")].map((c) => [c.dataset.card, c.getBoundingClientRect()]));
+	change();
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	for (const c of box.querySelectorAll("[data-card]")) {
+		const a = before.get(c.dataset.card);
+		if (!a) continue;
+		const b = c.getBoundingClientRect();
+		const dx = a.left - b.left;
+		const dy = a.top - b.top;
+		if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 260, easing: "ease-out", composite: "add" });
+	}
+}
+/** Why a card does not play now, from this phone's view (the host still decides): a line in the status, not silence. */
+function whyNot(id) {
+	const v = view;
+	if (!playing() || v.you < 0) return null;
+	if (!myTurn()) return v.phase === "bid" ? `The bidding first: ${nameOf(v.turn)} to bid` : v.phase === "trump" ? `${nameOf(v.bidder)} is picking the trump` : `Not your turn: ${nameOf(v.turn)} to play`;
+	if (v.phase === "bid") return "Bid or pass first: the cards play after the bidding";
+	if (id === v.aside) return "The laid-aside trump comes back when the trump is shown";
+	if (v.mustTrump === v.you && v.trump) return `You asked for the trump: play a ${TN.SUIT_MARKS[v.trump]}`;
+	const led = v.trick.length ? TN.suitOf(v.trick[0].card) : null;
+	if (led && v.cards.some((c) => TN.suitOf(c) === led)) return `Follow suit: ${TN.SUIT_MARKS[led]}`;
+	return "That card does not play now";
+}
+let whyTimer = 0;
+function explain(id) {
+	const why = whyNot(id);
+	if (!why) return;
+	said.textContent = why;
+	said.classList.remove("why");
+	void said.offsetWidth; // the flash again on a second tap
+	said.classList.add("why");
+	arcade.haptic?.(8);
+	clearTimeout(whyTimer);
+	whyTimer = setTimeout(() => said.classList.remove("why"), 2500);
 }
 /** A seat's box on the table, for a card to fly from or to. */
 const seatEl = (i) => tableEl.querySelector(`.tn-seat[data-seat="${i}"]`);
@@ -399,7 +582,7 @@ function renderBar() {
 	}
 	if (v.phase === "play" && myTurn()) {
 		if (v.canReveal) {
-			const b = el("button", "tn-btn go", "ASK FOR TRUMP");
+			const b = el("button", "tn-btn go", "SHOW TRUMP");
 			b.type = "button";
 			b.addEventListener("click", () => arcade.act({ reveal: true }));
 			bar.append(b);
@@ -420,6 +603,18 @@ function renderBar() {
 }
 
 const SUIT_ORDER = { spades: 0, hearts: 1, clubs: 2, diamonds: 3 };
+/**
+ * How far a row of `n` cards, `rowW` of the hand's `width`, `h` tall, may
+ * fan (degrees per card): its end cards turn about a point below them, so
+ * their top corners swing out; no further than the room beside the row and
+ * the stage's gutter.
+ */
+function fanSpread(n, rowW, width, h) {
+	const mid = (n - 1) / 2;
+	if (!mid) return 0;
+	const room = Math.max(0, (width - rowW) / 2 + 6);
+	return Math.min(2.2, (Math.asin(Math.min(1, room / (1.4 * h))) * 180) / Math.PI / mid);
+}
 function renderHand() {
 	const v = view;
 	if (drag.busy) return void (handLate = true);
@@ -440,6 +635,8 @@ function renderHand() {
 	for (let i = 0; i < ids.length; i += per) rows.push(ids.slice(i, i + per));
 	const room = stage.clientHeight * 0.3 - 14 - (rows.length - 1) * 6;
 	const ch = Math.round(Math.max(64, Math.min(cw * 1.42, rows.length ? room / rows.length : cw * 1.42)));
+	// Held like a hand: each row in an arc; on your turn, what does not play sits lower.
+	const choosing = picking || (v.phase === "play" && myTurn());
 	handEl.style.setProperty("--hw", `${cw}px`);
 	handEl.style.setProperty("--hh", `${ch}px`);
 	handEl.replaceChildren(
@@ -459,20 +656,21 @@ function renderHand() {
 				const f = face(id);
 				if (laid) f.classList.add("laid");
 				b.append(f);
-				b.addEventListener("click", () => legal.has(id) && arcade.act(picking ? { trump: id } : { play: id }));
+				b.addEventListener("click", () => (legal.has(id) ? arcade.act(picking ? { trump: id } : { play: id }) : explain(id)));
 				r.append(b);
 			});
+			cardDrag.fan(r, { card: ".tn-card", low: (c) => choosing && !legal.has(Number(c.dataset.card)), spread: fanSpread(row.length, (row.length - 1) * step + cw, W, ch) });
 			return r;
 		}),
 	);
 }
 
-function sizes() {
-	const w = Math.max(44, Math.min(64, Math.floor(stage.clientWidth / 7.5)));
+function sizes(w = Math.max(44, Math.min(64, Math.floor(stage.clientWidth / 6.8)))) {
 	stage.style.setProperty("--cw", `${w}px`);
 	stage.style.setProperty("--ch", `${Math.round(w * 1.42)}px`);
-	stage.style.setProperty("--tw", `${Math.round(w * 2.9)}px`);
-	stage.style.setProperty("--th", `${Math.round(w * 1.42 * 2.35)}px`);
+	// The felt: the four cards and a margin of cloth round them.
+	stage.style.setProperty("--tw", `${Math.round(w * 2.9) + 8}px`);
+	stage.style.setProperty("--th", `${Math.round(w * 1.42 * 2.35) + 8}px`);
 }
 
 // ------------------------------------------------------------ the setup
@@ -594,6 +792,9 @@ function render() {
 	renderBar();
 	renderHand();
 	renderNext();
+	// The trick as large as the room in the middle allows.
+	const over = [...mid.children].reduce((a, c) => a + c.offsetHeight, 0) + 8 * (mid.children.length - 1) - mid.clientHeight;
+	if (over > 0) sizes(Math.max(40, Math.floor(parseFloat(stage.style.getPropertyValue("--cw")) - over / (1.42 * 2.35))));
 	if (dealing && !drag.busy && view.phase !== "setup") {
 		dealing = false;
 		const fresh = [...handEl.querySelectorAll(".tn-card")].filter((c) => !dealt.has(`${view.hand}:${c.dataset.card}`));
@@ -626,6 +827,7 @@ arcade.on("view", ({ state }) => {
 			// The trick is gathered and goes to whoever took it.
 			const taker = holdTrick && seatEl(holdTrick.winner);
 			if (taker) cardDrag.sweep(trickEl.querySelectorAll(".tn-slot"), taker);
+			trickEl.classList.remove("held");
 			setTimeout(() => {
 				holdTrick = null;
 				render();
@@ -634,8 +836,11 @@ arcade.on("view", ({ state }) => {
 		}, HOLD_MS);
 	}
 	if (state.phase === "bid" && before?.phase !== "bid") holdTrick = null;
+	// The last trick closes when the table moves on.
+	if (peek && (!before || before.trick.length !== state.trick.length || holdTrick || state.phase !== "play")) peek = false;
 	const fresh = state.log.filter((e) => e.n > shownLog);
 	if (fresh.length) {
+		said.classList.remove("why");
 		said.textContent = fresh.slice(-2).map(tell).join(" ");
 		shownLog = fresh.at(-1).n;
 	}
