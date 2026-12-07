@@ -37,6 +37,7 @@ North deals and opens 1♥, and South raises to 4♥. Everyone passes: North is 
 
 ## Controls
 - **The auction.** The middle of the table shows every call so far, in four columns: N, E, S and W. To bid, tap a level (1–7), then a suit or **NT**. Or tap **PASS**, **X** (double) or **XX** (redouble). Calls you may not make are greyed out.
-- **Your cards.** Drag a card along your hand to put it where you like; a new deal starts sorted ♠ ♥ ♣ ♦. To play, drag a card onto the trick, or tap it. The cards you may play are raised and outlined.
+- **Your cards.** Drag a card along your hand to put it where you like; a new deal starts sorted ♠ ♥ ♣ ♦, and **SORT** puts it back in that order. To play, drag a card onto the trick, or tap it. The cards you may play are raised and outlined; the others sit lower, and a tap on one says why it can't be played.
+- **The table.** The contract sits at the top left, and on the declarer's seat. The round **D** marks the dealer, and **VUL** a vulnerable side. **LAST TRICK** (or a tap on the table) shows the trick before this one; tap again to close it.
 - **The dummy.** Once the opening lead is down, the dummy's hand lies face up across the top. If you are the declarer, it is outlined when it is the dummy's turn. Drag its card onto the trick, or tap it. The top line says whether you are playing from your hand or the dummy.
 - **Between deals.** A summary shows the score of the deal. **NEXT DEAL** moves on, or the table moves on by itself after a few seconds.

@@ -31,6 +31,18 @@
 //
 // Each lands at a slight angle of its own, so no two deals look the same.
 //
+// And how the cards sit (Lokesh, 2026-12-07: "improvise the ui/ux of card
+// games" — a fanned hand, the table's look):
+//
+//   cardDrag.fan(rowEl, { card, low })  // the row's cards in a gentle arc, held like a hand;
+//                                       // `low(el)` true: that card sits lower (it does not play now)
+//   class "cd-felt"                     // a table surface: the theme's surface, faintly tinted, with a weave
+//   class "cd-back"                     // a card's back: a pattern in the accent, inside a border
+//
+// A pressed card in a fanned row lifts and its neighbours lean away from it
+// (`cd-press`, while the finger is down), so the card about to be picked up
+// is the one that shows.
+//
 // ## How it feels
 //
 // A press that moves (MOVE_PX) picks the card up: a copy lifts off under the
@@ -61,8 +73,30 @@
 	.cd-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; margin: 0; transform-origin: 50% 60%;
 		filter: drop-shadow(0 10px 14px rgb(0 0 0 / 0.28)); will-change: transform; } /* theme-exempt: a shadow is dark in every theme */
 	.cd-gap { visibility: hidden; }
+	/* The fan (cardDrag.fan): each card's angle and drop set as --fan-r / --fan-y. */
+	.cd-fanned > * { transform: translateY(calc(var(--fan-y, 0px) + var(--fan-low, 0px) + var(--fan-lift, 0px))) rotate(calc(var(--fan-r, 0deg) + var(--fan-lean, 0deg)));
+		transform-origin: 50% 140%; transition: transform 140ms ease-out; }
+	.cd-fanned > .cd-low { --fan-low: 7px; }
+	.cd-fanned > .cd-press { --fan-lift: -14px; z-index: 2; }
+	.cd-fanned > .cd-press ~ * { --fan-lean: 3deg; }
+	.cd-fanned > .cd-before { --fan-lean: -3deg; }
+	@media (hover: hover) { .cd-fanned > *:hover { --fan-lift: -8px; } }
+	@media (prefers-reduced-motion: reduce) { .cd-fanned > * { transition: none; } }
+	/* The table's surface and a card's back, from the theme. */
+	.cd-felt { background-color: color-mix(in oklch, var(--surface, Canvas) 88%, var(--accent, gray));
+		background-image: repeating-linear-gradient(45deg, color-mix(in oklch, var(--ink, CanvasText) 4%, transparent) 0 1px, transparent 1px 5px),
+			repeating-linear-gradient(-45deg, color-mix(in oklch, var(--ink, CanvasText) 4%, transparent) 0 1px, transparent 1px 5px);
+		box-shadow: inset 0 0 24px color-mix(in oklch, var(--ink, CanvasText) 12%, transparent); border-radius: 18px; }
+	.cd-back { background-color: var(--surface, Canvas); border: 2px solid var(--rule, gray); border-radius: 8px;
+		background-image: repeating-linear-gradient(45deg, color-mix(in oklch, var(--accent, gray) 55%, transparent) 0 3px, transparent 3px 8px),
+			repeating-linear-gradient(-45deg, color-mix(in oklch, var(--accent, gray) 35%, transparent) 0 3px, transparent 3px 8px);
+		background-clip: padding-box; box-shadow: inset 0 0 0 4px var(--surface, Canvas); }
 	.cd-over { outline: 2px dashed var(--accent, currentColor); outline-offset: 4px; border-radius: 10px; }
-	.cd-hand-live { touch-action: none; }
+	/* No text selection, callout or native drag on what is picked up: on a
+	   phone a long press otherwise starts the browser's own drag of the
+	   card's text, a second translucent card under the finger. */
+	.cd-hand-live, .cd-hand-live *, .cd-source, .cd-source * { touch-action: none; user-select: none; -webkit-user-select: none;
+		-webkit-touch-callout: none; -webkit-user-drag: none; }
 	`;
 	function injectCss() {
 		if (document.getElementById("cd-css")) return;
@@ -78,6 +112,11 @@
 	window.cardDrag = function cardDrag({ hand, card, group = null, newGroup = null, targets = () => [], sources = () => [], onDrop, onDraw, onArrange, onEnd }) {
 		injectCss();
 		hand.classList.add("cd-hand-live");
+		// The browser's own drag and long-press menu never start on a card.
+		const noNative = (e) => (hand.contains(e.target) || sources().some((s) => s.el?.contains(e.target))) && e.preventDefault();
+		document.addEventListener("dragstart", noNative, true);
+		document.addEventListener("selectstart", noNative, true);
+		document.addEventListener("contextmenu", noNative, true);
 		const groupsOf = () => (group ? [...hand.querySelectorAll(group)] : [hand]);
 		const cardsIn = (g) => [...g.querySelectorAll(card)].filter((c) => !c.classList.contains("cd-ghost"));
 
@@ -97,7 +136,8 @@
 				const b = c.getBoundingClientRect();
 				const dx = a.left - b.left;
 				const dy = a.top - b.top;
-				if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: "ease-out" });
+				// Added to the card's own transform, so a fanned card keeps its angle as it slides.
+				if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: SLIDE_MS, easing: "ease-out", composite: "add" });
 			}
 		}
 
@@ -234,7 +274,10 @@
 		document.addEventListener(
 			"pointerdown",
 			(e) => {
-				for (const s of sources()) if (s.el && s.el.contains(e.target)) return down(e, s.name, s, s.el);
+				for (const s of sources()) {
+					s.el?.classList.add("cd-source");
+					if (s.el && s.el.contains(e.target)) return down(e, s.name, s, s.el);
+				}
 			},
 			true,
 		);
@@ -291,12 +334,15 @@
 		const dx = a.left + a.width / 2 - (b.left + b.width / 2);
 		const dy = a.top + a.height / 2 - (b.top + b.height / 2);
 		const k = Math.min(1, Math.max(0.3, a.width / b.width));
-		const start = `translate(${dx}px, ${dy}px) rotate(${tilt(2)}deg) scale(${k})${flip ? " perspective(600px) rotateY(180deg)" : ""}`;
+		// It ends where it rests (a fanned card's own angle), not at none and a snap.
+		const rest = getComputedStyle(el).transform;
+		const at = rest && rest !== "none" ? ` ${rest}` : "";
+		const start = `translate(${dx}px, ${dy}px) rotate(${tilt(2)}deg) scale(${k})${flip ? " perspective(600px) rotateY(180deg)" : ""}${at}`;
 		const anim = el.animate(
 			[
 				{ transform: start, offset: 0 },
-				{ transform: `rotate(${tilt(0.4)}deg)${flip ? " perspective(600px) rotateY(0deg)" : ""}`, offset: 0.85 },
-				{ transform: "none" },
+				{ transform: `rotate(${tilt(0.4)}deg)${flip ? " perspective(600px) rotateY(0deg)" : ""}${at}`, offset: 0.85 },
+				{ transform: at.trim() || "none" },
 			],
 			{ duration: ms, delay, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" },
 		);
@@ -315,12 +361,49 @@
 			const a = el.getBoundingClientRect();
 			const dx = b.left + b.width / 2 - (a.left + a.width / 2);
 			const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+			const rest = getComputedStyle(el).transform;
+			const at = rest && rest !== "none" ? ` ${rest}` : "";
 			el.animate(
-				[{ transform: "none", opacity: 1 }, { transform: `translate(${dx * 0.15}px, ${dy * 0.15}px) rotate(${tilt()}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0 }],
+				[{ transform: at.trim() || "none", opacity: 1 }, { transform: `translate(${dx * 0.15}px, ${dy * 0.15}px) rotate(${tilt()}deg)${at}`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0 }],
 				{ duration: ms, easing: "ease-in", fill: "forwards" },
 			);
 		}
 	};
+
+	/**
+	 * The row's cards in a gentle arc, as a hand holds them: the middle card
+	 * upright, the outer ones turned out and a little lower. `low(el)`: that
+	 * card sits lower (it does not play now). Call after the row is built.
+	 */
+	window.cardDrag.fan = function fan(row, { card = "*", low = null, spread = 2.2 } = {}) {
+		if (!row) return;
+		const cards = [...row.children].filter((c) => c.matches(card) && !c.classList.contains("cd-ghost"));
+		row.classList.add("cd-fanned");
+		const mid = (cards.length - 1) / 2;
+		const step = Math.min(spread, 14 / Math.max(1, mid)); // never more than ±14° at the ends
+		cards.forEach((c, i) => {
+			const d = i - mid;
+			c.style.setProperty("--fan-r", `${(d * step).toFixed(2)}deg`);
+			c.style.setProperty("--fan-y", `${(Math.abs(d) ** 1.6 * step * 0.55).toFixed(1)}px`);
+			c.classList.toggle("cd-low", !!low?.(c));
+		});
+	};
+	// A press on a fanned card lifts it; its neighbours lean away (pointerup ends it).
+	document.addEventListener("pointerdown", (e) => {
+		const c = e.target.closest?.(".cd-fanned > *");
+		if (!c) return;
+		c.classList.add("cd-press");
+		let prev = c.previousElementSibling;
+		while (prev) (prev.classList.add("cd-before"), (prev = prev.previousElementSibling));
+		const off = () => {
+			c.classList.remove("cd-press");
+			for (const x of c.parentElement?.children ?? []) x.classList.remove("cd-before");
+			removeEventListener("pointerup", off);
+			removeEventListener("pointercancel", off);
+		};
+		addEventListener("pointerup", off);
+		addEventListener("pointercancel", off);
+	});
 
 	/**
 	 * A hand in the order this phone keeps it: `order` (ids, as last

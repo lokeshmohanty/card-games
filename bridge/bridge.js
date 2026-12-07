@@ -33,6 +33,16 @@
 // dummy's turn. A tap still plays. Your order is this phone's own, kept for
 // the deal; cards it has not placed go in by suit.
 //
+// The table at a glance, as in 29 (Lokesh, 2026-12-07): the trick on a felt
+// (`cd-felt`), each played card edged in its player's colour, the winner
+// glowing before the sweep to its taker; a ring round the seat whose turn it
+// is; a round D on the dealer, the contract as a chip on the declarer and
+// large at the top left, DUMMY on the dummy, a VUL badge for each vulnerable
+// side; other seats' cards as a back (`cd-back`) and a count. The hand and
+// the dummy are fanned (`cardDrag.fan`), what does not play now sitting
+// lower, and a tap on such a card says why from this phone's view. SORT and
+// LAST TRICK sit in the table's bottom corners in the play.
+//
 // The rules (how many Chicagos) are asked only before the first game
 // (Lokesh, 2026-11-23, as Ludo and 29): PLAY AGAIN deals straight away with
 // them; at the end the host's phone says "Next game: … · CHANGE"; and they
@@ -59,31 +69,55 @@ style.textContent = `
 	.br-status small { display: block; font-family: var(--font-body); font-size: 0.8rem; color: var(--ink-2); text-shadow: none; }
 	.br-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 0.8rem; color: var(--ink-2); max-width: 640px; flex: none; }
 	.br-board b { color: var(--ink); font-family: var(--font-mono); }
-	.br-board .vul { color: var(--accent-2); font-weight: 700; }
+	.br-board .vul { display: inline-block; margin-left: 3px; padding: 0 5px; border-radius: 999px; background: var(--accent-2); color: var(--on-accent-2); font: 700 0.75rem/1.35 var(--font-mono); }
 	.br-mid { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 	.br-table { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; gap: 4px; width: 100%; max-width: 520px; }
-	.br-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--rule);
+	.br-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--rule);
 		background: var(--surface); font-size: 0.75rem; color: var(--ink-2); max-width: 100%; box-sizing: border-box; min-width: 0; }
 	.br-seat .nm { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; max-width: 100%; font-size: 0.8rem; }
 	.br-seat .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6.5em; }
 	.br-seat .nm svg { width: 16px; height: 16px; flex: none; }
 	.br-seat .tags { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
 	.br-tag { font-family: var(--font-mono); font-size: 0.75rem; padding: 0 4px; border-radius: 4px; border: 1px solid var(--rule); color: var(--ink-2); line-height: 1.35; }
-	.br-tag.vul { border-color: var(--accent-2); color: var(--accent-2); font-weight: 700; }
-	.br-tag.role { border-color: var(--accent); color: var(--ink); }
-	.br-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 10px var(--glow); padding: 2px 5px; }
+	.br-tag.vul { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; }
+	.br-tag.role { border-color: var(--accent); color: var(--ink); border-radius: 999px; font-weight: 700; }
+	.br-tag.contract { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 0 6px; }
+	.br-tag.n { display: inline-flex; align-items: center; gap: 3px; }
+	.br-mini.cd-back { display: inline-block; width: 10px; height: 14px; border-width: 1px; border-radius: 2px; box-shadow: none; box-sizing: border-box; flex: none; }
+	/* Whose turn: a ring round the seat, breathing out (still under reduced motion). */
+	.br-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent), 0 0 14px var(--glow); padding: 2px 5px; }
+	.br-seat.on::after, .br-dummy.turn::after { content: ""; position: absolute; inset: -7px; border-radius: 15px; border: 2px solid var(--accent); pointer-events: none; animation: br-ring 1.4s ease-out infinite; }
+	@keyframes br-ring { from { opacity: 0.9; transform: scale(0.97); } to { opacity: 0; transform: scale(1.1); } }
 	.br-seat.on .nm::before { content: "▸"; color: var(--accent); }
 	.br-seat.gone { opacity: 0.6; }
-	.br-trick { position: relative; width: var(--tw); height: var(--th); }
+	/* The dealer's button, as on a poker table. */
+	.br-d { position: absolute; left: -8px; top: -8px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--ink);
+		background: var(--surface); color: var(--ink); font: 800 12px/16px var(--font-display); text-align: center; box-shadow: 0 1px 3px var(--scrim); z-index: 1; }
+	.br-auction .hd .br-d { position: static; display: inline-block; vertical-align: middle; margin-left: 3px; box-shadow: none; }
+	.br-trick { position: relative; width: var(--tw); height: var(--th); --pad: 4px; }
+	.br-trick[role="button"] { cursor: pointer; }
+	.br-trick:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.br-slot { position: absolute; width: var(--cw); height: var(--ch); }
-	.br-slot.s0 { left: calc(50% - var(--cw) / 2); bottom: 0; }
-	.br-slot.s2 { left: calc(50% - var(--cw) / 2); top: 0; }
-	.br-slot.s1 { left: 0; top: calc(50% - var(--ch) / 2); }
-	.br-slot.s3 { right: 0; top: calc(50% - var(--ch) / 2); }
-	.br-slot .br-face { width: 100%; height: 100%; animation: br-in 0.22s ease-out; }
+	.br-slot.s0 { left: calc(50% - var(--cw) / 2); bottom: var(--pad); }
+	.br-slot.s2 { left: calc(50% - var(--cw) / 2); top: var(--pad); }
+	.br-slot.s1 { left: var(--pad); top: calc(50% - var(--ch) / 2); }
+	.br-slot.s3 { right: var(--pad); top: calc(50% - var(--ch) / 2); }
+	/* A played card carries its player's colour as its edge. */
+	.br-slot .br-face { width: 100%; height: 100%; animation: br-in 0.22s ease-out; border: 2.5px solid var(--seat, var(--rule)); }
 	.br-slot.win .br-face { box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--glow); }
+	.br-trick.held .br-slot.win .br-face { animation: br-win 0.45s ease-in-out 3 alternate; }
 	@keyframes br-in { from { transform: scale(1.15); opacity: 0.3; } }
-	@media (prefers-reduced-motion: reduce) { .br-slot .br-face { animation: none; } }
+	@keyframes br-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
+	@media (prefers-reduced-motion: reduce) { .br-slot .br-face, .br-trick.held .br-slot.win .br-face, .br-seat.on::after, .br-dummy.turn::after { animation: none; } }
+	.br-trick.peek .br-slot { opacity: 0.85; }
+	/* The corners of the table: the contract (top left), SORT and LAST TRICK (bottom). */
+	.br-con { display: flex; align-items: center; gap: 5px; padding: 3px 7px; min-height: 44px; max-width: 100%; box-sizing: border-box; border-radius: 10px;
+		border: 1px solid var(--accent-2); background: var(--surface); color: var(--ink-2); font: 700 0.75rem/1.1 var(--font-display); }
+	.br-con .big { display: inline-flex; align-items: center; gap: 1px; font: 800 1.35rem var(--font-display); color: var(--ink); }
+	.br-con .big svg { width: 24px; height: 24px; }
+	.br-tool { min-width: 44px; min-height: 44px; max-width: 100%; padding: 2px 8px; border-radius: 10px; border: 2px solid var(--rule); background: var(--surface);
+		color: var(--ink); font: 700 0.75rem/1.15 var(--font-display); cursor: pointer; box-sizing: border-box; }
+	.br-tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 	.br-took { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 0.8rem; color: var(--ink); background: var(--surface);
 		border: 1px solid var(--accent); border-radius: 8px; padding: 2px 6px; white-space: nowrap; z-index: 2; }
 	/* The auction: four columns, N E S W, each headed by its player. */
@@ -94,7 +128,7 @@ style.textContent = `
 	.br-auction .hd b { font: 700 0.85rem var(--font-display); color: var(--ink); }
 	.br-auction .hd span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.br-auction .hd.vul b { color: var(--accent-2); }
-	.br-auction .hd.on { box-shadow: inset 0 -3px 0 var(--accent); }
+	.br-auction .hd.on { box-shadow: inset 0 0 0 2px var(--accent), inset 0 -4px 0 var(--accent); background: color-mix(in oklch, var(--accent) 14%, var(--surface-2)); }
 	.br-auction .c { text-align: center; padding: 2px 0; font: 600 0.9rem var(--font-mono); color: var(--ink); min-height: 1.3em; }
 	.br-auction .c.pass { color: var(--ink-2); font-weight: 400; font-size: 0.8rem; }
 	.br-auction .c.dbl { color: var(--accent-2); }
@@ -112,17 +146,20 @@ style.textContent = `
 	.br-st { width: 56px; padding: 0; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
 	.br-st svg { width: 18px; height: 18px; }
 	.br-said { font-size: 0.8rem; color: var(--ink-2); text-align: center; min-height: 1.25em; max-width: 520px; flex: none; }
+	.br-said.why { color: var(--ink); font-weight: 700; animation: br-why 0.3s ease-out; }
+	@keyframes br-why { from { transform: scale(1.08); } }
+	@media (prefers-reduced-motion: reduce) { .br-said.why { animation: none; } }
 	.br-bar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; max-width: 520px; flex: none; }
 	.br-bar:empty { display: none; }
 	/* The dummy, face up across the top. */
-	.br-dummy { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; flex: none; border-radius: 12px; border: 1px solid transparent; padding: 2px 0; }
+	.br-dummy { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; flex: none; border-radius: 12px; border: 1px solid transparent; padding: 2px 0 8px; box-sizing: border-box; }
 	.br-dummy[hidden] { display: none; }
 	.br-dummy.live { border-color: var(--accent); box-shadow: 0 0 12px var(--glow); }
 	.br-dummy .lbl { font-size: 0.75rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
 	.br-dummy .lbl b { color: var(--ink); }
 	.br-dummy .lbl svg { width: 14px; height: 14px; }
 	.br-dummy-cards { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-	.br-hand { width: 100%; max-width: 640px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; border-radius: 12px; border: 1px solid transparent; box-sizing: border-box; }
+	.br-hand { width: 100%; max-width: 640px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 10px; border-radius: 12px; border: 1px solid transparent; box-sizing: border-box; }
 	.br-hand.live { border-color: var(--accent); }
 	.br-cards { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 	.br-cardrow { display: flex; justify-content: center; }
@@ -136,9 +173,11 @@ style.textContent = `
 	.br-card:focus-visible .br-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.br-face { position: relative; box-sizing: border-box; border-radius: 7px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
 		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; }
+	/* Indices in two corners: rank and suit top left, and turned round bottom right. */
 	.br-face .ix { position: absolute; left: 4px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1; font: 700 15px var(--font-display); color: var(--suit); }
+	.br-face .ix.end { left: auto; top: auto; right: 4px; bottom: 3px; transform: rotate(180deg); }
 	.br-face .ix svg { width: 13px; height: 13px; margin-top: 2px; }
-	.br-face .mid { position: absolute; inset: 34% 10% 8% 30%; display: grid; place-items: center; }
+	.br-face .mid { position: absolute; inset: 24% 20%; display: grid; place-items: center; }
 	.br-face .mid svg { width: 80%; height: auto; max-height: 100%; }
 	/* A deal scored. */
 	.br-sum { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--accent); background: var(--surface);
@@ -196,9 +235,11 @@ function face(id) {
 	f.style.setProperty("--suit", SUIT_VAR[suit]);
 	const ix = el("span", "ix", BR.rankOf(id));
 	ix.append(svg(SUIT_ART[suit]));
+	const end = ix.cloneNode(true);
+	end.classList.add("end");
 	const mid = el("div", "mid");
 	mid.append(svg(SUIT_ART[suit]));
-	f.append(mid, ix);
+	f.append(mid, ix, end);
 	f.setAttribute("aria-hidden", "true");
 	return f;
 }
@@ -209,6 +250,7 @@ const MARKS = [
 	'<path d="M8 3l5 5-5 5-5-5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
 ];
 let cols = [];
+const seatVar = (seat) => `var(--p${(cols[seat] ?? seat) + 1})`;
 function seatMark(seat) {
 	const m = svg(`<circle cx="8" cy="8" r="7.5" fill="var(--p${(cols[seat] ?? seat) + 1})"/><g style="color: var(--bg)">${MARKS[seat % 4]}</g>`, "0 0 16 16");
 	m.dataset.mark = String(seat);
@@ -237,7 +279,7 @@ const dummyCards = el("div", "br-dummy-cards");
 dummyCards.setAttribute("aria-label", "The dummy");
 dummyEl.append(dummyLbl, dummyCards);
 const tableEl = el("div", "br-table");
-const trickEl = el("div", "br-trick");
+const trickEl = el("div", "br-trick cd-felt");
 trickEl.setAttribute("aria-label", "The trick");
 const said = el("div", "br-said");
 said.setAttribute("aria-live", "polite");
@@ -259,6 +301,7 @@ let late = false; // a re-render held while a card is in the air
 const canPlay = (from, id) => !!view && view.phase === "play" && view.playFrom === from && view.legal.includes(Number(id));
 const toTrick = (from) => () => [{ el: trickEl, name: "trick", accepts: (id) => canPlay(from(), id) }];
 const play = (id) => {
+	droppedKey = `${view.hand}:${view.turn}:${Number(id)}`;
 	arcade.act({ play: Number(id) });
 	return true;
 };
@@ -391,14 +434,30 @@ function seatBox(i) {
 	nm.append(seatMark(i), el("span", "", nameOf(i)));
 	const tags = el("div", "tags");
 	tags.append(el("span", "br-tag", BR.SEAT_MARKS[i]));
-	if (i !== v.you && v.dummy !== i) tags.append(el("span", "br-tag", `${v.counts[i]}`));
-	if (v.dealer === i) tags.append(el("span", "br-tag", "dealer"));
-	if (v.vul[BR.sideOf(i)]) tags.append(el("span", "br-tag vul", "vul"));
-	if (v.declarer === i) tags.append(el("span", "br-tag role", "declarer"));
-	if (v.dummy === i) tags.append(el("span", "br-tag role", "dummy"));
+	if (i !== v.you && v.dummy !== i) {
+		// Its cards, face down: a back and how many.
+		const n = el("span", "br-tag n");
+		n.append(el("span", "br-mini cd-back"), document.createTextNode(String(v.counts[i])));
+		tags.append(n);
+	}
+	if (v.vul[BR.sideOf(i)]) tags.append(el("span", "br-tag vul", "VUL"));
+	if (v.declarer === i && v.contract) {
+		const c = el("span", "br-tag contract", contractText(v.contract));
+		c.dataset.contract = "1";
+		tags.append(c);
+	}
+	if (v.dummy === i) tags.append(el("span", "br-tag role", "DUMMY"));
+	if (v.dealer === i) box.append(dealerButton());
 	box.append(nm, tags);
-	box.title = `${nameOf(i)} — ${BR.SEAT_NAMES[i]}, ${BR.SIDE_NAMES[BR.sideOf(i)]}`;
+	box.title = `${nameOf(i)} — ${BR.SEAT_NAMES[i]}, ${BR.SIDE_NAMES[BR.sideOf(i)]}${i !== v.you && v.dummy !== i ? `, ${v.counts[i]} cards` : ""}${v.dealer === i ? ", the dealer" : ""}${v.declarer === i ? ", the declarer" : ""}`;
 	return box;
+}
+
+/** The dealer's button, as on a poker table. */
+function dealerButton() {
+	const d = el("span", "br-d", "D");
+	d.dataset.dealer = "1";
+	return d;
 }
 
 function auctionGrid() {
@@ -408,7 +467,9 @@ function auctionGrid() {
 	for (let i = 0; i < 4; i++) {
 		const hd = el("div", `hd${v.vul[BR.sideOf(i)] ? " vul" : ""}${v.turn === i && v.phase === "auction" ? " on" : ""}`);
 		hd.dataset.seat = String(i);
-		hd.append(el("b", "", `${BR.SEAT_MARKS[i]}${v.vul[BR.sideOf(i)] ? " vul" : ""}`), el("span", "", `${nameOf(i)}${v.dealer === i ? " · D" : ""}`));
+		const b = el("b", "", `${BR.SEAT_MARKS[i]}${v.vul[BR.sideOf(i)] ? " vul" : ""}`);
+		if (v.dealer === i) b.append(dealerButton());
+		hd.append(b, el("span", "", nameOf(i)));
 		g.append(hd);
 	}
 	// The first row starts in the dealer's column.
@@ -462,21 +523,154 @@ function renderTable() {
 		return void tableEl.replaceChildren(g);
 	}
 	let centre = trickEl;
+	arriving = [];
+	if (!canPeek()) peek = false;
 	if ((v.phase === "deal-over" || v.phase === "over") && !holdTrick && v.outcome) centre = summary();
 	else {
 		trickEl.replaceChildren();
-		const showing = holdTrick ?? { cards: v.trick, winner: null };
+		const peeking = peek && !holdTrick;
+		const showing = holdTrick ?? (peeking ? v.lastTrick : { cards: v.trick, winner: null });
+		trickEl.classList.toggle("held", !!holdTrick);
+		trickEl.classList.toggle("peek", peeking);
 		for (const p of showing.cards) {
 			const slot = el("div", `br-slot s${place(p.seat)}${showing.winner === p.seat ? " win" : ""}`);
 			slot.dataset.seat = String(p.seat);
+			slot.style.setProperty("--seat", seatVar(p.seat));
 			slot.append(face(p.card));
 			trickEl.append(slot);
+			if (peeking) continue;
+			// A card new to the trick flies in from where it was played (one dragged there already flew: cards.js).
+			const key = `${v.hand}:${p.seat}:${p.card}`;
+			if (!onTable.has(key)) {
+				onTable.add(key);
+				if (key !== droppedKey) arriving.push([slot, p.seat]);
+			}
 		}
 		if (holdTrick) trickEl.append(el("div", "br-took", `${nameOf(holdTrick.winner)} took it`));
+		else if (peeking) trickEl.append(el("div", "br-took", `Last: ${nameOf(v.lastTrick.winner)}`));
+		// The trick is a button while there is a last trick to peek at.
+		if (canPeek()) {
+			trickEl.setAttribute("role", "button");
+			trickEl.tabIndex = 0;
+			trickEl.setAttribute("aria-label", peeking ? "The last trick: tap to close" : "The trick: tap to see the last one");
+			trickEl.setAttribute("aria-pressed", String(peeking));
+		} else {
+			trickEl.removeAttribute("role");
+			trickEl.removeAttribute("tabindex");
+			trickEl.removeAttribute("aria-pressed");
+			trickEl.setAttribute("aria-label", "The trick");
+		}
 	}
 	// The dummy lies across the top: when it is the top seat its box is the dummy's label.
 	const top = dummyShown() && v.dummy === at[2] ? blank() : seatBox(at[2]);
-	tableEl.replaceChildren(blank(), top, blank(), seatBox(at[1]), centre, seatBox(at[3]), blank(), seatBox(at[0]), blank());
+	tableEl.replaceChildren(contractBadge(), top, blank(), seatBox(at[1]), centre, seatBox(at[3]), sortTool(), seatBox(at[0]), peekTool());
+}
+/** Where seat `i`'s cards are on this phone, for a card to fly from or to: its box, or the dummy, or your hand. */
+function seatEl(i) {
+	if (i === view?.you) return tableEl.querySelector(`.br-seat[data-seat="${i}"]`) ?? handEl;
+	return tableEl.querySelector(`.br-seat[data-seat="${i}"]`) ?? (i === view?.dummy && !dummyEl.hidden ? dummyEl : null) ?? tableEl.querySelector(`[data-seat="${i}"]`);
+}
+// The trick's cards already shown (so only a new one flies in), and the one this phone just dropped there.
+const onTable = new Set();
+let droppedKey = null;
+let arriving = [];
+/** The contract, top left, once the auction is over: level and strain, large, and who declares. */
+function contractBadge() {
+	const v = view;
+	if (v.phase !== "play" || !v.contract) return el("div", "");
+	const c = v.contract;
+	const b = el("div", "br-con");
+	b.dataset.contract = contractText(c);
+	const big = el("span", "big", String(c.level));
+	if (c.strain === "nt") big.append(document.createTextNode("NT"));
+	else {
+		const g = svg(SUIT_ART[c.strain]);
+		g.style.color = SUIT_VAR[c.strain];
+		big.append(g);
+	}
+	if (c.doubled) big.append(document.createTextNode(["", "×", "××"][c.doubled]));
+	b.append(big, document.createTextNode(`BY ${BR.SEAT_MARKS[v.declarer]}`));
+	b.title = `The contract: ${contractText(c)} by ${nameOf(v.declarer)}`;
+	b.setAttribute("role", "img");
+	b.setAttribute("aria-label", b.title);
+	return b;
+}
+// SORT: the hand by suit (the colours alternating), then rank, forgetting how this phone arranged it.
+function sortTool() {
+	const v = view;
+	if (v.phase !== "play" || v.you < 0 || v.cards.length < 2) return el("div", "");
+	const b = el("button", "br-tool br-sort", "SORT");
+	b.type = "button";
+	b.setAttribute("aria-label", "Sort your cards by suit, then rank");
+	b.addEventListener("click", () => {
+		handOrder = null;
+		glide(handCards, renderHand);
+	});
+	return b;
+}
+// LAST TRICK: the trick before this one, on the table until tapped again.
+let peek = false;
+const canPeek = () => !!view && view.phase === "play" && !!view.lastTrick && !holdTrick;
+function togglePeek() {
+	if (!canPeek()) return;
+	peek = !peek;
+	render();
+}
+function peekTool() {
+	if (!canPeek()) return el("div", "");
+	const b = el("button", "br-tool br-peek", peek ? "CLOSE" : "LAST TRICK");
+	b.type = "button";
+	b.setAttribute("aria-pressed", String(peek));
+	b.setAttribute("aria-label", peek ? "Close the last trick" : "Show the last trick");
+	b.addEventListener("click", togglePeek);
+	return b;
+}
+trickEl.addEventListener("click", () => trickEl.getAttribute("role") === "button" && togglePeek());
+trickEl.addEventListener("keydown", (e) => {
+	if (trickEl.getAttribute("role") !== "button" || (e.key !== "Enter" && e.key !== " ")) return;
+	e.preventDefault();
+	togglePeek();
+});
+/** Redraw `box`'s cards with `change`, each card gliding from where it stood (its fan kept: the move is added to it). */
+function glide(box, change) {
+	const before = new Map([...box.querySelectorAll("[data-card]")].map((c) => [c.dataset.card, c.getBoundingClientRect()]));
+	change();
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	for (const c of box.querySelectorAll("[data-card]")) {
+		const a = before.get(c.dataset.card);
+		if (!a) continue;
+		const b = c.getBoundingClientRect();
+		const dx = a.left - b.left;
+		const dy = a.top - b.top;
+		if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: 260, easing: "ease-out", composite: "add" });
+	}
+}
+/** Why a card does not play now, from this phone's view (the host still decides): a line in the status, not silence. */
+function whyNot(id, from) {
+	const v = view;
+	if (v.you < 0) return null;
+	if (v.phase === "auction") return "The auction first: the cards play after it";
+	if (v.phase !== "play") return null;
+	if (v.you === v.dummy) return `You are the dummy: ${nameOf(v.declarer)} plays your cards`;
+	if (from === v.dummy && v.declarer !== v.you) return `The dummy: ${nameOf(v.declarer)} plays it`;
+	if (!myMove()) return v.turn === v.dummy ? `Not your turn: ${nameOf(v.declarer)} plays from the dummy` : `Not your turn: ${nameOf(v.turn)} to play`;
+	if (v.playFrom !== from) return v.playFrom === v.dummy ? "Play from the dummy now" : "Play from your own hand now";
+	const led = v.trick.length ? BR.suitOf(v.trick[0].card) : null;
+	const hand = from === v.dummy ? v.dummyCards ?? [] : v.cards;
+	if (led && hand.some((c) => BR.suitOf(c) === led)) return `Follow suit: ${BR.SUIT_MARKS[led]}`;
+	return "That card does not play now";
+}
+let whyTimer = 0;
+function explain(id, from) {
+	const why = whyNot(id, from);
+	if (!why) return;
+	said.textContent = why;
+	said.classList.remove("why");
+	void said.offsetWidth; // the flash again on a second tap
+	said.classList.add("why");
+	arcade.haptic?.(8);
+	clearTimeout(whyTimer);
+	whyTimer = setTimeout(() => said.classList.remove("why"), 2500);
 }
 
 function renderBar() {
@@ -553,8 +747,21 @@ const dummyShown = () => view.phase === "play" && Array.isArray(view.dummyCards)
 const SUIT_ORDER = { spades: 0, hearts: 1, clubs: 2, diamonds: 3 };
 const bySuit = (a, b) => SUIT_ORDER[BR.suitOf(a)] - SUIT_ORDER[BR.suitOf(b)] || BR.order(b) - BR.order(a);
 
+/**
+ * How far a row of `n` cards, `rowW` of the hand's `width`, `h` tall, may
+ * fan (degrees per card): its end cards turn about a point below them, so
+ * their top corners swing out; no further than the room beside the row and
+ * the stage's gutter.
+ */
+function fanSpread(n, rowW, width, h) {
+	const mid = (n - 1) / 2;
+	if (!mid) return 0;
+	const room = Math.max(0, (width - rowW) / 2 + 6);
+	return Math.min(2.2, (Math.asin(Math.min(1, room / (1.4 * h))) * 180) / Math.PI / mid);
+}
+
 /** Cards in rows, each card a button stepped by at least 44px (a whole tap target). */
-function layCards(box, ids, { width, cw, ch, legal, label }) {
+function layCards(box, ids, { width, cw, ch, legal, label, from, low }) {
 	const STEP = 44;
 	const GAP = 5;
 	const perRow = Math.max(1, Math.floor((width - cw) / STEP) + 1);
@@ -579,9 +786,11 @@ function layCards(box, ids, { width, cw, ch, legal, label }) {
 				b.setAttribute("aria-disabled", String(!ok));
 				b.setAttribute("aria-label", `${BR.rankOf(id)} of ${BR.SUIT_NAMES[BR.suitOf(id)]}${label}`);
 				b.append(face(id));
-				b.addEventListener("click", () => ok && arcade.act({ play: id }));
+				b.addEventListener("click", () => (ok ? arcade.act({ play: id }) : explain(id, from)));
 				r.append(b);
 			});
+			// Held like a hand: in an arc; when this hand plays now, what does not play sits lower.
+			cardDrag.fan(r, { card: ".br-card", low: (c) => low && !legal.has(Number(c.dataset.card)), spread: fanSpread(row.length, (row.length - 1) * step + cw, width, ch) });
 			return r;
 		}),
 	);
@@ -607,7 +816,7 @@ function renderHand() {
 	const { cw, ch } = cardSizes(ids.length, W, dummyShown() ? 0.2 : 0.24, 58, 72);
 	handEl.classList.toggle("live", mine);
 	handEl.classList.toggle("br-dim", v.phase === "play" && myMove() && !mine);
-	layCards(handCards, ids, { width: W, cw, ch, legal, label: "" });
+	layCards(handCards, ids, { width: W, cw, ch, legal, label: "", from: v.you, low: mine });
 }
 
 function renderDummy() {
@@ -618,29 +827,31 @@ function renderDummy() {
 	if (!show) return void dummyCards.replaceChildren();
 	const fromDummy = myMove() && v.playFrom === v.dummy;
 	dummyEl.classList.toggle("live", fromDummy);
+	dummyEl.classList.toggle("turn", v.turn === v.dummy);
 	const lbl = [seatMark(v.dummy), document.createTextNode("Dummy: "), el("b", "", `${nameOf(v.dummy)} (${BR.SEAT_MARKS[v.dummy]})`)];
 	lbl.push(document.createTextNode(v.declarer === v.you ? (fromDummy ? " · your play from here" : " · you play it") : ` · ${nameOf(v.declarer)} plays it`));
 	dummyLbl.replaceChildren(...lbl);
 	const ids = [...v.dummyCards].sort(bySuit);
 	const W = Math.min(dummyEl.clientWidth || stage.clientWidth - 16, 640);
 	const { cw, ch } = cardSizes(ids.length, W, 0.15, 52, 56);
-	layCards(dummyCards, ids, { width: W, cw, ch, legal: new Set(fromDummy ? v.legal : []), label: " (dummy)" });
+	layCards(dummyCards, ids, { width: W, cw, ch, legal: new Set(fromDummy ? v.legal : []), label: " (dummy)", from: v.dummy, low: fromDummy });
 }
 
 /** The trick's cards fit the room left in the middle. */
 function sizes() {
-	const w = Math.max(40, Math.min(60, Math.floor(stage.clientWidth / 7.5)));
+	const w = Math.max(40, Math.min(60, Math.floor(stage.clientWidth / 6.8)));
 	stage.style.setProperty("--cw", `${w}px`);
-	stage.style.setProperty("--tw", `${Math.round(w * 2.9)}px`);
+	// The felt: the four cards and a margin of cloth round them.
+	stage.style.setProperty("--tw", `${Math.round(w * 2.9) + 8}px`);
 	let ch = Math.round(w * 1.42);
 	if (view && view.phase !== "auction" && view.phase !== "setup") {
 		const seats = [...tableEl.children].filter((c) => c.classList.contains("br-seat"));
 		const topH = Math.max(0, ...seats.filter((c) => c.dataset.seat == String((me() + 2) % 4) || c.dataset.seat == String(me())).map((c) => c.offsetHeight));
-		const room = mid.clientHeight - (dummyEl.hidden ? 0 : dummyEl.offsetHeight + 5) - said.offsetHeight - (bar.offsetHeight ? bar.offsetHeight + 5 : 0) - 2 * topH - 20;
+		const room = mid.clientHeight - (dummyEl.hidden ? 0 : dummyEl.offsetHeight + 5) - said.offsetHeight - (bar.offsetHeight ? bar.offsetHeight + 5 : 0) - 2 * topH - 20 - 8;
 		ch = Math.round(Math.max(44, Math.min(ch, room / 2.15)));
 	}
 	stage.style.setProperty("--ch", `${ch}px`);
-	stage.style.setProperty("--th", `${Math.round(ch * 2.15)}px`);
+	stage.style.setProperty("--th", `${Math.round(ch * 2.15) + 8}px`);
 }
 
 // ------------------------------------------------------------ the setup
@@ -741,12 +952,26 @@ function render() {
 	renderHand();
 	sizes();
 	renderNext();
+	// Yours from your hand, the dummy's from the dummy, the others' from their seats.
+	for (const [slot, seat] of arriving) cardDrag.arrive(slot, seat === view.you ? handCards : seat === view.dummy && !dummyEl.hidden ? dummyCards : seatEl(seat));
+	arriving = [];
+	if (dealing && view.phase !== "setup") {
+		dealing = false;
+		const fresh = [...handCards.querySelectorAll(".br-card")].filter((c) => !dealt.has(`${view.hand}:${c.dataset.card}`));
+		cardDrag.deal(fresh, seatEl(view.dealer) ?? tableEl);
+	}
+	for (const c of handCards.querySelectorAll(".br-card")) dealt.add(`${view.hand}:${c.dataset.card}`);
 }
+let dealing = false; // the next hand drawn is dealt in
+const dealt = new Set(); // cards already dealt in, per deal
 
 arcade.on("view", ({ state }) => {
 	const before = view;
 	view = state;
-	if (!before || before.match !== state.match || before.hand !== state.hand) handOrder = null; // a new deal: by suit
+	if (!before || before.match !== state.match || before.hand !== state.hand) {
+		handOrder = null; // a new deal: by suit, and dealt (the cards fly from the dealer's seat)
+		dealing = !!before;
+	}
 	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		holdTrick = null;
@@ -757,14 +982,23 @@ arcade.on("view", ({ state }) => {
 		holdTrick = state.lastTrick;
 		clearTimeout(holdTimer);
 		holdTimer = setTimeout(() => {
-			holdTrick = null;
-			render();
-			arcade.idle?.();
+			// The trick is gathered and goes to whoever took it.
+			const taker = holdTrick && !held() && seatEl(holdTrick.winner);
+			if (taker) cardDrag.sweep(trickEl.querySelectorAll(".br-slot"), taker);
+			trickEl.classList.remove("held");
+			setTimeout(() => {
+				holdTrick = null;
+				render();
+				arcade.idle?.();
+			}, taker ? 380 : 0);
 		}, HOLD_MS);
 	}
 	if (state.phase === "auction") holdTrick = null;
+	// The last trick closes when the table moves on.
+	if (peek && (!before || before.trick.length !== state.trick.length || holdTrick || state.phase !== "play")) peek = false;
 	const fresh = state.log.filter((e) => e.n > shownLog);
 	if (fresh.length) {
+		said.classList.remove("why");
 		said.textContent = fresh.slice(-2).map(tell).join(" ");
 		shownLog = fresh.at(-1).n;
 	}
