@@ -334,12 +334,15 @@
 		const dx = a.left + a.width / 2 - (b.left + b.width / 2);
 		const dy = a.top + a.height / 2 - (b.top + b.height / 2);
 		const k = Math.min(1, Math.max(0.3, a.width / b.width));
-		const start = `translate(${dx}px, ${dy}px) rotate(${tilt(2)}deg) scale(${k})${flip ? " perspective(600px) rotateY(180deg)" : ""}`;
+		// It ends where it rests (a fanned card's own angle), not at none and a snap.
+		const rest = getComputedStyle(el).transform;
+		const at = rest && rest !== "none" ? ` ${rest}` : "";
+		const start = `translate(${dx}px, ${dy}px) rotate(${tilt(2)}deg) scale(${k})${flip ? " perspective(600px) rotateY(180deg)" : ""}${at}`;
 		const anim = el.animate(
 			[
 				{ transform: start, offset: 0 },
-				{ transform: `rotate(${tilt(0.4)}deg)${flip ? " perspective(600px) rotateY(0deg)" : ""}`, offset: 0.85 },
-				{ transform: "none" },
+				{ transform: `rotate(${tilt(0.4)}deg)${flip ? " perspective(600px) rotateY(0deg)" : ""}${at}`, offset: 0.85 },
+				{ transform: at.trim() || "none" },
 			],
 			{ duration: ms, delay, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" },
 		);
@@ -358,8 +361,10 @@
 			const a = el.getBoundingClientRect();
 			const dx = b.left + b.width / 2 - (a.left + a.width / 2);
 			const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+			const rest = getComputedStyle(el).transform;
+			const at = rest && rest !== "none" ? ` ${rest}` : "";
 			el.animate(
-				[{ transform: "none", opacity: 1 }, { transform: `translate(${dx * 0.15}px, ${dy * 0.15}px) rotate(${tilt()}deg)`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0 }],
+				[{ transform: at.trim() || "none", opacity: 1 }, { transform: `translate(${dx * 0.15}px, ${dy * 0.15}px) rotate(${tilt()}deg)${at}`, opacity: 1, offset: 0.3 }, { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0 }],
 				{ duration: ms, easing: "ease-in", fill: "forwards" },
 			);
 		}
