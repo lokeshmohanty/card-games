@@ -464,6 +464,41 @@ function renderMain() {
 	main.replaceChildren(...parts);
 	rebuilds.push(k);
 	if (focused) main.querySelector("input")?.focus();
+	dealIn(v);
+}
+
+// Dealt like cards (Lokesh, 2026-12-06: "make all interactions feel real";
+// docs/feel-real.md in lokeshmohanty/games): the guesser's nine pictures fly
+// out from the middle one after another, turning face up as they land, once a
+// round; at the reveal the answer turns over. Nothing moves under reduced
+// motion.
+let dealtRound = null;
+function dealIn(v) {
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	const g = main.querySelector(".gw-grid");
+	const round = `${v.match}:${v.round}`;
+	if (g && dealtRound !== round) {
+		dealtRound = round;
+		const c = g.getBoundingClientRect();
+		[...g.children].forEach((t, i) => {
+			const r = t.getBoundingClientRect();
+			const dx = c.left + c.width / 2 - (r.left + r.width / 2);
+			const dy = c.top + c.height / 2 - (r.top + r.height / 2);
+			const tilt = (Math.random() - 0.5) * 18;
+			t.animate(
+				[
+					{ transform: `translate(${dx}px, ${dy}px) rotate(${tilt}deg) perspective(600px) rotateY(90deg) scale(0.7)` },
+					{ transform: `rotate(${tilt / 4}deg) perspective(600px) rotateY(0deg)`, offset: 0.8 },
+					{ transform: "none" },
+				],
+				{ duration: 340, delay: i * 55, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "backwards" },
+			);
+		});
+	}
+	if (v.phase === "reveal") {
+		main.querySelector(".gw-pic")?.animate([{ transform: "perspective(700px) rotateY(90deg)" }, { transform: "perspective(700px) rotateY(0deg)" }], { duration: 380, easing: "cubic-bezier(0.2, 0.7, 0.3, 1.15)" });
+		if (v.result?.right && iGuess()) arcade.haptic?.([20, 40, 20]);
+	}
 }
 
 // ------------------------------------------------------------ the setup
