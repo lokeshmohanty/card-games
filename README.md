@@ -8,7 +8,6 @@ sibling [lokeshmohanty/web-games](https://github.com/lokeshmohanty/web-games).
 
 | Game | Folder | Players | What it is |
 |---|---|---|---|
-| Glowdown | [`glowdown/`](glowdown) | 2–8 | A shedding game with a deck of its own: five suits of the night sky (Nova, Comet, Crystal, Orbit, Eclipse), numbers 1–8, SPARK +1, ECHO, GIFT and PRISMs; 60 cards, five each, placed by cards left. House rules the host switches on: stack sparks, snap, prisms pass hands, draw until you can play |
 | Guess What | [`guess-what/`](guess-what) | 2–8 | A picture clue party game: everyone sees the picture but the guesser, who picks it from nine. Across phones (clues out loud or typed), or on one phone with people sharing it. 343 pictures in six categories (Emoji 11 or older, so Android 9 draws them), none repeated until all are seen |
 | 29 | [`twenty-nine/`](twenty-nine) | 4 | The traditional Indian trick-taking game: two partnerships, bids 16–28, a hidden trump shown on demand, J 3 · 9 2 · A 1 · 10 1; the pair rule as an option |
 | Bridge | [`bridge/`](bridge) | 4 | Contract bridge scored as Chicago: two partnerships, an auction from 1♣ to 7NT with doubles and redoubles, the dummy face up and played by the declarer, four deals with the vulnerability changing and part-scores carried towards game; 1, 2 or 3 Chicagos |
@@ -55,7 +54,7 @@ and it drops onto the trick or the pile, or springs back; the stock and the
 discard pile can be dragged into the hand; Rummy's hand is groups. It also
 deals, flies other players' cards in from their seats and sweeps a trick to
 its taker. Each game draws its own cards and hands the elements over (29,
-Glowdown, Bridge and Rummy use it; a tap still plays everywhere). The arcade
+Bridge and Rummy use it; a tap still plays everywhere). The arcade
 copies only a game's own folder, so each carries a checked-in copy,
 `cards.js`, written by `node shared/sync.mjs` — edit `shared/cards.js`,
 never a copy, then run it.
@@ -73,7 +72,7 @@ And the arcade's own check, with a browser, from a checkout of
 `lokeshmohanty/games`:
 
 ```sh
-just validate-game ../card-games/glowdown  # or every folder at once
+just validate-game ../card-games/twenty-nine  # or every folder at once
 ```
 
 ## Ideas for later
