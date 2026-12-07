@@ -14,7 +14,8 @@
 // burst, Comet a head and tail, Crystal a cut gem, Orbit a ringed planet,
 // Eclipse a half-lit disc — and its own colour (--p4, --p6, --p7, --p8 and
 // grey: none of red, yellow, green or blue), so a suit reads without its
-// colour. The actions have their own marks: SPARK +1 a spark, ECHO rings
+// colour. Each face carries its index in both corners, the lower one turned
+// round, growing with the card. The actions have their own marks: SPARK +1 a spark, ECHO rings
 // (corner ≈), GIFT a parcel (corner ⇥), PRISM a prism (corner ▲, +3). The
 // other players carry a mark of their own as well (ring, cross…), beside
 // their name.
@@ -27,6 +28,19 @@
 // hand takes another row rather than going narrower than that. Rows that
 // would not fit stack over each other, each still showing 48px of its cards
 // (their corners), so a hand of 30 fits a 354x696 phone with eight players.
+// Each row is held as a fan (cardDrag.fan), a card that does not play now a
+// little lower; rows stacked over each other lie flat but the front one, so
+// every corner still shows. SORT lays the hand by suit, then number (the
+// actions after the numbers), and forgets this phone's dragged order.
+//
+// ## The table, at a glance (Lokesh, 2026-12-07: "improvise the ui/ux of card games")
+//
+// The deck and the pile lie on cards.js's felt (cd-felt), the deck a cd-back.
+// Beside them, badges: the suit to follow, draws owed (+2 owed), ECHO. The
+// seat to play has a ring round its chip; the card just played carries its
+// player's colour as an edge for a moment. A tap on a card that does not
+// play says why ("Doesn't match the 7 of Comet", "Not your turn…"), worked
+// out from this phone's view: the host still decides.
 //
 // ## Picking cards up
 //
@@ -72,37 +86,62 @@ style.textContent = `
 	.gd-chip svg { width: 16px; height: 16px; flex: none; }
 	.gd-chip .nm { max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 	.gd-chip b { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
-	.gd-chip.on { border: 2px solid var(--accent); box-shadow: 0 0 10px var(--glow); padding: 2px 7px; }
+	/* The seat whose turn it is: a ring round the chip, and round its mark (a slow pulse, still under reduced motion). */
+	.gd-chip.on { border: 2px solid var(--accent); padding: 2px 7px; box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 30%, transparent), 0 0 12px var(--glow);
+		animation: gd-turn 1.6s ease-in-out infinite; }
 	.gd-chip.on::before { content: "▸"; color: var(--accent); font-size: 0.75rem; }
+	.gd-chip.on svg { border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+	@keyframes gd-turn { 50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--accent) 14%, transparent), 0 0 18px var(--glow); } }
+	@media (prefers-reduced-motion: reduce) { .gd-chip.on { animation: none; } }
 	.gd-chip.out { opacity: 0.55; text-decoration: line-through; }
 	.gd-chip .few { color: var(--danger); font-weight: 700; }
-	.gd-table { display: flex; align-items: center; justify-content: center; gap: 14px; flex: none; }
+	/* The table (cards.js's felt): the deck, the pile and what is in play. */
+	.gd-table { display: flex; align-items: center; justify-content: center; gap: 12px; flex: none; padding: 12px 14px; max-width: 100%; box-sizing: border-box; }
 	.gd-pilebox { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.8rem; color: var(--ink-2); }
-	.gd-draw { position: relative; width: var(--pw); height: var(--ph); padding: 0; border-radius: 10px; border: 2px solid var(--rule);
-		background: var(--surface-2); color: var(--ink); cursor: pointer; font: 600 0.8rem var(--font-display); }
-	.gd-draw .back { position: absolute; inset: 5px; border-radius: 7px; border: 1px dashed var(--ink-3); display: grid; place-items: center; }
-	.gd-draw .back svg { width: 60%; height: auto; opacity: 0.55; }
-	.gd-draw span.lbl { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 0.8rem; }
-	.gd-draw.mine { border-color: var(--accent); box-shadow: 0 0 14px var(--glow); }
-	.gd-draw:disabled { cursor: default; opacity: 0.7; }
+	.gd-draw { position: relative; width: var(--pw); height: var(--ph); padding: 0; border-radius: 9px; border: 0; background: none;
+		color: var(--ink); cursor: pointer; font: 600 0.8rem var(--font-display); }
+	/* The deck's back is cards.js's (cd-back), the Nova burst on it. */
+	.gd-draw .back { position: absolute; inset: 0; box-sizing: border-box; border-radius: 9px; display: grid; place-items: center; }
+	.gd-draw .back svg { width: 38%; height: auto; padding: 5px; border-radius: 50%; background: var(--surface); color: var(--accent); margin-bottom: 14%; }
+	.gd-draw span.lbl { position: absolute; left: 5px; right: 5px; bottom: 6px; text-align: center; font-size: 0.8rem; background: var(--surface);
+		border-radius: 6px; padding: 1px 0; }
+	.gd-draw.mine { box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
+	.gd-draw:disabled { cursor: default; }
+	.gd-draw:disabled .back { filter: saturate(0.6); }
 	.gd-top { width: var(--pw); height: var(--ph); position: relative; }
 	.gd-top .gd-face { width: 100%; height: 100%; }
 	.gd-top .gd-face.land { animation: gd-land 0.28s ease-out; }
+	/* The card just played carries its player's colour as an edge for a moment. */
+	.gd-top .gd-face { transition: box-shadow 0.5s; }
+	.gd-top .gd-face.by { box-shadow: 0 0 0 3px var(--by), 0 0 14px var(--by); }
 	@keyframes gd-land { from { transform: translateY(-14px) rotate(-6deg) scale(1.08); opacity: 0.4; } }
-	@media (prefers-reduced-motion: reduce) { .gd-top .gd-face.land { animation: none; } }
-	.gd-info { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: 0.8rem; color: var(--ink-2); min-width: 76px; }
-	.gd-suit { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; }
-	.gd-suit svg { width: 18px; height: 18px; }
-	.gd-owed { color: var(--danger); font-weight: 700; font-family: var(--font-mono); font-size: 0.9rem; }
+	@media (prefers-reduced-motion: reduce) { .gd-top .gd-face.land { animation: none; } .gd-card .gd-face { transition: none; } }
+	/* What is in play, as badges: the suit to follow, draws owed, ECHO. */
+	.gd-info { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 0.8rem; color: var(--ink-2); min-width: 76px; }
+	.gd-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 2px 9px 2px 5px; box-sizing: border-box; border-radius: 999px;
+		border: 2px solid var(--b, var(--rule)); background: var(--surface); color: var(--ink); font: 700 0.8rem var(--font-display); white-space: nowrap; }
+	.gd-badge svg { width: 20px; height: 20px; flex: none; color: var(--b); }
+	.gd-badge.owed { --b: var(--danger); color: var(--danger); padding-left: 9px; }
+	.gd-badge.owed b { font: 700 1.05rem var(--font-mono); }
+	.gd-badge.echo { --b: var(--accent-2); padding-left: 9px; }
 	.gd-bar { display: flex; gap: 8px; justify-content: center; min-height: 44px; align-items: center; flex: none; }
 	.gd-btn { min-width: 96px; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface);
 		color: var(--ink); font: 700 0.9rem var(--font-display); letter-spacing: 0.04em; cursor: pointer; }
 	.gd-btn.go { background: var(--accent-2); border-color: var(--accent-2); color: var(--on-accent-2); }
 	.gd-btn:disabled { opacity: 0.5; cursor: default; }
+	/* SORT: not a .gd-btn, which the arcade's tests press as PASS. */
+	.gd-sort { min-width: 80px; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--rule); background: var(--surface);
+		color: var(--ink); font: 700 0.9rem var(--font-display); letter-spacing: 0.04em; cursor: pointer; }
+	.gd-sort[hidden] { display: none; }
+	/* Why a card does not play: a word over the hand, never in the way of a tap. */
+	.gd-why { position: absolute; left: 50%; z-index: 4; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; pointer-events: none;
+		padding: 6px 12px; border-radius: 10px; border: 2px solid var(--accent-2); background: var(--surface); color: var(--ink);
+		font: 600 0.85rem var(--font-body); text-align: center; box-shadow: 0 4px 14px var(--scrim); opacity: 0; transition: opacity 0.18s; }
+	.gd-why.on { opacity: 1; }
 	.gd-said { font-size: 0.85rem; color: var(--ink-2); text-align: center; min-height: 1.3em; max-width: 520px; }
 	.gd-mid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 	.gd-hand { position: relative; width: 100%; max-width: 640px; flex: none; display: flex; flex-direction: column; justify-content: flex-end;
-		align-items: center; gap: 6px; padding-top: 8px; }
+		align-items: center; gap: 6px; padding-top: 8px; box-sizing: border-box; }
 	.gd-row { display: flex; justify-content: center; }
 	.gd-card { position: relative; flex: none; padding: 0; border: 0; background: none; cursor: pointer; height: 100%; min-height: 0; }
 	.gd-row { height: var(--ch); align-items: stretch; }
@@ -116,16 +155,17 @@ style.textContent = `
 	.gd-card:focus-visible { outline: none; }
 	.gd-card:focus-visible .gd-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.gd-face { box-sizing: border-box; border-radius: 9px; border: 2px solid var(--suit); background: var(--surface);
-		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; color: var(--suit); }
+		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; color: var(--suit); container-type: size; }
 	.gd-face::after { content: ""; position: absolute; inset: 4px; border-radius: 6px; border: 1px solid var(--suit); opacity: 0.35; pointer-events: none; }
+	/* An index in both corners, the lower one turned round, growing with the card. */
 	.gd-face .ix { position: absolute; left: 5px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1;
-		font: 700 15px var(--font-display); color: var(--ink); }
-	.gd-face .ix svg { width: 14px; height: 14px; margin-top: 2px; color: var(--suit); }
-	.gd-face .mid { position: absolute; inset: 22% 10% 10% 10%; display: grid; place-items: center; }
-	.gd-face .mid svg { width: 78%; height: auto; max-height: 100%; }
-	.gd-face .big { font: 700 clamp(14px, calc(var(--cw) * 0.38), 30px) var(--font-display); color: var(--ink); position: absolute; right: 6px; bottom: 4px; }
+		font: 700 15px var(--font-display); font-size: clamp(14px, 21cqw, 20px); color: var(--ink); }
+	.gd-face .ix.br { left: auto; top: auto; right: 5px; bottom: 3px; rotate: 180deg; }
+	.gd-face .ix svg { width: 0.95em; height: 0.95em; margin-top: 2px; color: var(--suit); }
+	.gd-face .mid { position: absolute; inset: 24% 18% 24% 18%; display: grid; place-items: center; }
+	.gd-face .mid svg { width: 100%; height: auto; max-height: 100%; }
 	.gd-face.wild { --suit: var(--accent-2); background: var(--surface-2); }
-	.gd-face.wild .mid { inset: 24% 8% 14% 8%; }
+	.gd-face.wild .mid { inset: 24% 10% 24% 10%; }
 	.gd-face.wild .mid svg { width: 86%; color: var(--ink); }
 	.gd-sheet { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; padding: 64px 12px 12px; }
 	.gd-panel { background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 16px; width: min(100%, 360px);
@@ -230,9 +270,9 @@ function face(id) {
 	if (!c.s) mid.append(prismArt());
 	else if (ACTION_ART[c.f]) mid.append(svg(ACTION_ART[c.f]));
 	else mid.append(svg(SUIT_ART[c.s]));
-	f.append(mid, ix);
-	if (/^\d$/.test(c.f)) f.append(el("span", "big", c.f));
-	if (c.f === "prism3" || c.f === "spark") f.append(el("span", "big", c.f === "spark" ? "+1" : "+3"));
+	const br = ix.cloneNode(true);
+	br.classList.add("br");
+	f.append(mid, ix, br);
 	f.setAttribute("aria-hidden", "true");
 	return f;
 }
@@ -265,10 +305,10 @@ const stage = el("div", "g-stage");
 const statusEl = el("div", "gd-status");
 statusEl.setAttribute("role", "status");
 const others = el("div", "gd-others");
-const tableEl = el("div", "gd-table");
+const tableEl = el("div", "gd-table cd-felt");
 const drawBtn = el("button", "gd-draw");
 drawBtn.type = "button";
-const back = el("span", "back");
+const back = el("span", "back cd-back");
 back.append(svg(SUIT_ART.nova));
 const drawLbl = el("span", "lbl");
 drawBtn.append(back, drawLbl);
@@ -282,7 +322,10 @@ said.setAttribute("aria-live", "polite");
 const bar = el("div", "gd-bar");
 const passBtn = el("button", "gd-btn", "PASS");
 passBtn.type = "button";
-bar.append(passBtn);
+const sortBtn = el("button", "gd-sort", "SORT");
+sortBtn.type = "button";
+sortBtn.setAttribute("aria-label", "Sort your hand: by suit, then number");
+bar.append(sortBtn, passBtn);
 const handEl = el("div", "gd-hand");
 handEl.setAttribute("aria-label", "Your hand");
 const mid = el("div", "gd-mid");
@@ -290,7 +333,9 @@ mid.append(tableEl, said, bar);
 const nextEl = el("div", "gd-next");
 nextEl.hidden = true;
 nextEl.setAttribute("aria-label", "The next game");
-stage.append(statusEl, others, mid, handEl, nextEl);
+const whyEl = el("div", "gd-why");
+whyEl.setAttribute("role", "status");
+stage.append(statusEl, others, mid, handEl, whyEl, nextEl);
 document.body.append(stage);
 let sheet = null;
 
@@ -374,6 +419,7 @@ function renderOthers() {
 }
 
 let lastTop = null;
+const EDGE_MS = 1600; // how long the card just played keeps its player's edge
 // The pile as it lies: the last few cards played, each at its own angle.
 let pile = []; // [{ id, rot }]
 const PILE_SHOWN = 4;
@@ -406,21 +452,46 @@ function renderTable() {
 			if (droppedTop === view.top) droppedTop = null;
 			else if (by != null) cardDrag.arrive(top, by === view.you ? handEl : others.querySelector(`[data-seat="${by}"]`), { ms: 300 });
 			else top.classList.add("land");
+			// Its edge in its player's colour, for a moment.
+			if (by != null) {
+				top.dataset.by = String(by);
+				top.style.setProperty("--by", `var(--p${seatIdx(by) + 1})`);
+				top.classList.add("by");
+				setTimeout(() => top.classList.remove("by"), EDGE_MS);
+			}
 		}
 		lastTop = view.top;
 	}
+	// What is in play, as badges: the suit to follow, draws owed, ECHO.
 	info.replaceChildren();
 	if (view.suit) {
-		const s = el("span", "gd-suit");
-		const g = svg(SUIT_ART[view.suit]);
-		g.style.color = SUIT_VAR[view.suit];
-		s.append(g, document.createTextNode(GD.SUIT_NAMES[view.suit]));
+		const s = el("span", "gd-badge suit");
+		s.dataset.badge = "suit";
+		s.dataset.value = view.suit;
+		s.style.setProperty("--b", SUIT_VAR[view.suit]);
+		s.title = `Follow ${GD.SUIT_NAMES[view.suit]}`;
+		s.append(svg(SUIT_ART[view.suit]), document.createTextNode(GD.SUIT_NAMES[view.suit]));
 		info.append(s);
 	}
-	if (view.echo) info.append(el("span", "", "≈ ECHO"));
-	if (view.pending > 0) info.append(el("span", "gd-owed", `+${view.pending} owed`));
+	if (view.pending > 0) {
+		const o = el("span", "gd-badge owed");
+		o.dataset.badge = "owed";
+		o.dataset.value = String(view.pending);
+		o.title = `${view.pending} to draw, unless it is answered`;
+		o.append(el("b", "", `+${view.pending}`), document.createTextNode("owed"));
+		info.append(o);
+	}
+	if (view.echo) {
+		const e = el("span", "gd-badge echo", "≈ ECHO");
+		e.dataset.badge = "echo";
+		e.title = `ECHO: another ${GD.SUIT_NAMES[view.suit]}, or pass`;
+		info.append(e);
+	}
 	const canPass = myTurn() && (view.drawn != null || view.echo) && !picking;
+	sortBtn.hidden = !(view.phase === "play" && view.hand.length > 1);
+	// PASS keeps its place in the bar while nothing else is in it.
 	passBtn.style.visibility = canPass ? "visible" : "hidden";
+	passBtn.hidden = !canPass && !sortBtn.hidden;
 	passBtn.disabled = !canPass;
 }
 
@@ -429,25 +500,30 @@ function renderHand() {
 	if (drag.busy) return;
 	const ids = view.phase === "over" || view.phase === "play" ? cardDrag.keepOrder(handOrder, view.hand, bySuit) : [];
 	const legal = new Set(picking ? [] : view.legal);
-	const W = Math.min(handEl.clientWidth || stage.clientWidth - 16, 640);
+	// Less a margin each side for the fan, whose outer cards lean out.
+	const W = Math.min(handEl.clientWidth || stage.clientWidth - 16, 640) - 2 * FAN_EDGE;
 	const GAP = 6;
 	const STEP = 44;
 	// Side by side when they fit at a good size; otherwise a fan.
 	const flat = ids.length ? Math.floor((W - (ids.length - 1) * GAP) / ids.length) : 96;
-	const cw = flat >= 64 ? Math.min(96, flat) : Math.max(56, Math.min(72, Math.floor(W / 5.2)));
+	const cw = flat >= 64 ? Math.min(96, flat) : Math.max(56, Math.min(76, Math.floor(W / 4.8)));
 	const perRow = Math.max(1, Math.floor((W - cw) / STEP) + 1);
 	const rows = [];
 	const per = Math.ceil(ids.length / Math.max(1, Math.ceil(ids.length / perRow))); // rows as even as they go
 	for (let i = 0; i < ids.length; i += per) rows.push(ids.slice(i, i + per));
 	// The rows share up to 42% of the stage, a card never shorter than 64px;
 	// rows that still do not fit stack over each other, 48px of each showing.
-	const room = Math.max(120, stage.clientHeight * 0.42 - 14);
+	// Room below for the fan: its outer cards sit a little lower (cardDrag.fan).
+	const sag = ids.length > 1 ? FAN_SAG : 0;
+	const room = Math.max(120, stage.clientHeight * 0.42 - 14 - sag);
 	const ch = Math.round(Math.max(64, Math.min(cw * 1.45, rows.length ? (room - (rows.length - 1) * 6) / rows.length : cw * 1.45)));
 	const VSTEP = 48;
 	const vstep = rows.length > 1 ? Math.max(VSTEP, Math.min(ch + 6, (room - ch) / (rows.length - 1))) : ch;
 	handEl.style.setProperty("--cw", `${cw}px`);
 	handEl.style.setProperty("--ch", `${ch}px`);
 	handEl.style.gap = vstep >= ch + 6 ? "6px" : "0px";
+	handEl.style.paddingBottom = `${sag}px`;
+	const stacked = vstep < ch + 6;
 	handEl.replaceChildren(
 		...rows.map((row, ri) => {
 			const r = el("div", "gd-row");
@@ -464,12 +540,74 @@ function renderHand() {
 				b.setAttribute("aria-disabled", String(!legal.has(id) || view.phase !== "play"));
 				b.setAttribute("aria-label", GD.nameOf(id) + (legal.has(id) ? "" : " (does not play now)"));
 				b.append(face(id));
-				b.addEventListener("click", () => legal.has(id) && view.phase === "play" && choose(id));
+				b.addEventListener("click", () => (legal.has(id) && view.phase === "play" ? choose(id) : whyNot(id, b)));
 				r.append(b);
 			});
 			return r;
 		}),
 	);
+	// Held like a hand: each row in a gentle arc, a card that does not play
+	// now a little lower (only when some do). Rows stacked over each other
+	// stay flat but the front one, so each keeps its corners showing.
+	const lowers = view.phase === "play" && legal.size > 0;
+	const rowEls = [...handEl.querySelectorAll(".gd-row")];
+	rowEls.forEach((r, i) => {
+		if (stacked && i < rowEls.length - 1) return;
+		cardDrag.fan(r, { card: ".gd-card", low: lowers ? (b) => !legal.has(Number(b.dataset.card)) : null });
+	});
+}
+const FAN_SAG = 16; // px the fan's outer and low cards drop below the row, at most
+const FAN_EDGE = 10; // px its outer cards lean out past the row's ends
+
+/** Why card `id` does not play now, from this phone's view (the host still decides). */
+function reason(id) {
+	if (view.phase !== "play" || picking) return "";
+	if (view.you < 0 || view.out[view.you]) return "You are not playing";
+	const suit = GD.SUIT_NAMES[view.suit] ?? "";
+	if (!myTurn()) {
+		const t = GD.DECK[view.top];
+		if (view.house.snap && GD.isNumber(id) && t && GD.isNumber(view.top) && GD.DECK[id].f === t.f) return "Not your turn: no snapping in while a draw or an ECHO is on";
+		return `Not your turn: ${nameOf(view.turn)} is playing`;
+	}
+	if (view.drawn != null) return id === view.drawn ? "The card you drew does not play: PASS" : "Play the card you drew, or PASS";
+	if (view.pending > 0) return view.pendingKind === "prism3" ? `Only a PRISM +3 answers: or take ${view.pending}` : `Only a SPARK +1 or PRISM +3 answers: or take ${view.pending}`;
+	if (view.echo) return `ECHO: a ${suit} card, or PASS`;
+	if (view.top == null) return "That card does not play now";
+	const t = GD.DECK[view.top];
+	if (GD.isWild(view.top)) return `Doesn't match: ${suit} was named`;
+	if (GD.isNumber(view.top)) return `Doesn't match the ${t.f} of ${suit}`;
+	return `Doesn't match the ${GD.nameOf(view.top)}`;
+}
+let whyTimer = 0;
+/** A tap on a card that does not play: say why, and the card shakes its head. */
+function whyNot(id, b) {
+	const text = reason(id);
+	if (!text) return;
+	const hand = handEl.getBoundingClientRect();
+	const top = stage.getBoundingClientRect().top;
+	whyEl.style.top = `${Math.max(56, hand.top - top - 44)}px`;
+	whyEl.textContent = text;
+	whyEl.classList.add("on");
+	clearTimeout(whyTimer);
+	whyTimer = setTimeout(() => whyEl.classList.remove("on"), 2200);
+	arcade.haptic?.(20);
+	if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+		b.animate([{ translate: "0 0" }, { translate: "-5px 0" }, { translate: "5px 0" }, { translate: "-3px 0" }, { translate: "0 0" }], { duration: 260, easing: "ease-out" });
+}
+
+/** Each card glides from where it was to where `change` puts it (SORT). */
+function glide(change) {
+	const before = new Map([...handEl.querySelectorAll(".gd-card")].map((c) => [c.dataset.card, c.getBoundingClientRect()]));
+	change();
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	for (const c of handEl.querySelectorAll(".gd-card")) {
+		const a = before.get(c.dataset.card);
+		if (!a) continue;
+		const b = c.getBoundingClientRect();
+		const [dx, dy] = [a.left - b.left, a.top - b.top];
+		// translate, not transform: the fan's own transform stays.
+		if (dx || dy) c.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 260, easing: "ease-out" });
+	}
 }
 
 function setPile() {
@@ -616,6 +754,14 @@ const drag = cardDrag({
 	onEnd: () => render(),
 });
 passBtn.addEventListener("click", () => myTurn() && arcade.act({ pass: true }));
+// SORT: by suit, then number, the actions last; this phone's dragged order goes.
+sortBtn.addEventListener("click", () => {
+	if (!view || drag.busy) return;
+	glide(() => {
+		handOrder = null;
+		renderHand();
+	});
+});
 
 // ------------------------------------------------------------ next game
 
@@ -699,9 +845,12 @@ function onView({ state }) {
 	// Cards new to the hand: where a drag off the deck put them, and flown in from the deck.
 	const had = new Set(before?.match === state.match ? before.hand : []);
 	const gained = before?.match === state.match ? state.hand.filter((id) => !had.has(id)) : [];
-	if (gained.length && handOrder) {
-		const at = drawAt ?? handOrder.length;
-		handOrder = [...handOrder.slice(0, at), ...gained, ...handOrder.slice(at)];
+	// (A hand still in its sorted order takes a tapped draw in its sorted place,
+	// and a dragged one where it was let go.)
+	if (gained.length && (handOrder || drawAt != null)) {
+		const base = handOrder ?? cardDrag.keepOrder(null, before.hand, bySuit);
+		const at = drawAt ?? base.length;
+		handOrder = [...base.slice(0, at), ...gained, ...base.slice(at)];
 	}
 	drawAt = null;
 	if (!before || before.match !== state.match) {

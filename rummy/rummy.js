@@ -8,12 +8,23 @@
 //
 // ## The table
 //
-// The other players across the top: their mark, name, cards held, their
-// total out of 101 in a pool, and whether they dropped, showed wrong or are
-// out. In the middle the stock, with the cut card face up under it (its rank
-// is wild), the discard pile, and FINISH, where the card you go out with is
-// laid. Your hand is at the bottom, in the groups you made, each labelled by
-// what it is (pure seq, seq, set, or — for no meld).
+// The other players across the top: their mark (the dealer's with a round D
+// button on it), name, cards held, their total in a pool (a line under the
+// chip filling towards 101, OUT once it is reached), and whether they
+// dropped or showed wrong. The seat to play has a ring round its chip. In the
+// middle, on cards.js's felt: a WILD badge, the stock (a cd-back) with the
+// cut card face up under it, the discard pile (the card just thrown edged in
+// its player's colour for a moment), and FINISH, where the card you go out
+// with is laid. Your hand is at the bottom, in the groups you made, each
+// labelled by what it is (pure seq, seq, set, or — for no meld). A group on
+// one line is held as a very gentle fan (±2° or so): enough to look held,
+// never enough to hide the index a meld is read by; a group that wraps lies
+// flat. Faces carry an index in both corners (the lower one turned round).
+//
+// A tap that cannot do anything now says why, over the hand: the stock or
+// the pile off your turn, a card picked before you have drawn ("Draw first"),
+// DISCARD with no card picked. Worked out from this phone's view; the host
+// still decides.
 //
 // ## Moving cards (cards.js, a copy of shared/cards.js; Lokesh, 2026-12-06)
 //
@@ -67,19 +78,43 @@ style.textContent = `
 	.rm-seat .cnt { flex: none; min-width: 16px; height: 20px; box-sizing: border-box; display: grid; place-items: center; border-radius: 3px; border: 1.5px solid var(--accent-2);
 		font: 600 12px var(--font-mono); color: var(--ink); background: var(--surface-2); }
 	.rm-seat .tag { flex: none; font-family: var(--font-mono); font-size: 0.75rem; padding: 0 3px; border-radius: 4px; border: 1px solid var(--rule); }
-	.rm-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 10px var(--glow); padding: 1px 6px; }
+	/* The dealer's button, round, as at a poker table: sitting on the dealer's mark, so it costs the name no room. */
+	.rm-mark { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
+	.rm-mark.d { margin-right: 7px; }
+	.rm-mark .rm-dealer { position: absolute; right: -9px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+		background: var(--ink); color: var(--bg); font: 700 12px/1 var(--font-mono); box-shadow: 0 0 0 1.5px var(--bg); }
+	/* A pool's running total, and its fill towards the pool; OUT once it is reached. */
+	.rm-seat { position: relative; overflow: hidden; }
+	.rm-seat .tot { flex: none; font: 600 12px var(--font-mono); color: var(--ink); }
+	.rm-seat .tot.out { padding: 1px 4px; border-radius: 5px; border: 1.5px solid var(--danger); color: var(--danger); font-weight: 700; }
+	.rm-seat[style*="--fill"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--fill); background: var(--ink-3); opacity: 0.7; }
+	.rm-seat.hot::after { background: var(--danger); }
+	/* The seat whose turn it is: a ring round the chip, and round its mark (a slow pulse, still under reduced motion). */
+	.rm-seat.on { border: 2px solid var(--accent); padding: 1px 6px; box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 30%, transparent), 0 0 12px var(--glow);
+		animation: rm-turn 1.6s ease-in-out infinite; overflow: visible; }
 	.rm-seat.on .nm::before { content: "▸ "; color: var(--accent); }
+	.rm-seat.on .rm-mark > svg { border-radius: 50%; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+	@keyframes rm-turn { 50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--accent) 14%, transparent), 0 0 18px var(--glow); } }
+	@media (prefers-reduced-motion: reduce) { .rm-seat.on { animation: none; } }
 	.rm-seat.off { opacity: 0.6; }
 	.rm-seat.won { border-color: var(--accent-2); }
 	.rm-mid { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-	.rm-table { display: flex; align-items: flex-end; justify-content: center; gap: 14px; }
+	/* The table (cards.js's felt): the wild rank, the stock with the cut card under it, the pile, FINISH. */
+	.rm-table { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 6px 14px; padding: 8px 12px 6px; max-width: 100%; box-sizing: border-box; }
+	.rm-tablenote { flex: 0 0 100%; display: flex; justify-content: center; }
+	.rm-wild { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 1px 9px 1px 6px; box-sizing: border-box; border-radius: 999px;
+		border: 2px solid var(--accent-2); background: var(--surface); color: var(--ink); font: 700 0.8rem var(--font-display); letter-spacing: 0.03em; }
+	.rm-wild svg { width: 15px; height: 15px; color: var(--accent-2); }
 	.rm-spot { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 0.75rem; color: var(--ink-2); min-width: 44px; }
 	.rm-spot b { font-family: var(--font-mono); color: var(--ink); }
 	.rm-pick { position: relative; padding: 0; border: 0; background: none; cursor: pointer; width: var(--tw); height: var(--th); border-radius: 8px; touch-action: none; }
-	.rm-pick:disabled { cursor: default; }
+	.rm-pick:disabled, .rm-pick[aria-disabled="true"] { cursor: default; }
 	.rm-pick.can { box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
 	.rm-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-	.rm-pick > .rm-face, .rm-pick > .rm-back { position: absolute; inset: 0; width: 100%; height: 100%; }
+	.rm-pick > .rm-face, .rm-pick > .cd-back { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; }
+	/* The card just discarded carries its player's colour as an edge for a moment. */
+	.rm-pick > .rm-face { transition: box-shadow 0.5s; }
+	.rm-pick > .rm-face.by { box-shadow: 0 0 0 3px var(--by), 0 0 14px var(--by); }
 	.rm-stockwrap { position: relative; width: calc(var(--tw) + var(--th) * 0.38); height: var(--th); }
 	.rm-stockwrap .rm-pick { position: absolute; left: 0; top: 0; z-index: 1; }
 	.rm-cut { position: absolute; width: var(--tw); height: var(--th); left: calc(var(--th) * 0.38 + var(--tw) / 2 - var(--th) / 2 + var(--th) * 0.12);
@@ -98,7 +133,12 @@ style.textContent = `
 		color: var(--ink); font: 700 0.9rem var(--font-display); cursor: pointer; }
 	.rm-btn.go { background: var(--accent-2); border-color: var(--accent-2); color: var(--on-accent-2); }
 	.rm-btn.warn { border-color: var(--p1); }
-	.rm-btn:disabled { opacity: 0.5; cursor: default; }
+	.rm-btn:disabled, .rm-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+	/* Why a move is not on: a word over the hand, never in the way of a tap. */
+	.rm-why { position: absolute; left: 50%; z-index: 4; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; pointer-events: none;
+		padding: 6px 12px; border-radius: 10px; border: 2px solid var(--accent-2); background: var(--surface); color: var(--ink);
+		font: 600 0.85rem var(--font-body); text-align: center; box-shadow: 0 4px 14px var(--scrim); opacity: 0; transition: opacity 0.18s; }
+	.rm-why.on { opacity: 1; }
 	.rm-hand { width: 100%; max-width: 640px; flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 4px 8px; padding-top: 4px; }
 	.rm-group { position: relative; display: flex; flex-wrap: wrap; padding: 15px calc(var(--hw) - var(--st)) 0 0; border-radius: 8px; min-height: var(--hh);
 		max-width: 100%; box-sizing: content-box; }
@@ -113,23 +153,24 @@ style.textContent = `
 	.rm-new { flex: none; width: 44px; height: var(--hh); margin-top: 15px; border-radius: 8px; border: 2px dashed var(--rule); display: grid; place-items: center;
 		font: 700 1.2rem var(--font-display); color: var(--ink-3); box-sizing: border-box; }
 	.rm-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
-		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; }
-	.rm-face .ix { position: absolute; left: 4px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1; font: 700 15px var(--font-display); color: var(--suit); }
-	.rm-face .ix svg { width: 13px; height: 13px; margin-top: 2px; }
-	.rm-face .mid { position: absolute; inset: 34% 10% 8% 30%; display: grid; place-items: center; }
-	.rm-face .mid svg { width: 80%; height: auto; max-height: 100%; }
+		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; container-type: size; }
+	/* An index in both corners, the lower one turned round, growing with the card. */
+	.rm-face .ix { position: absolute; left: 4px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1;
+		font: 700 15px var(--font-display); font-size: clamp(14px, 25cqw, 19px); color: var(--suit); }
+	.rm-face .ix.br { left: auto; top: auto; right: 4px; bottom: 3px; rotate: 180deg; }
+	.rm-face .ix svg { width: 0.85em; height: 0.85em; margin-top: 2px; }
+	.rm-face .mid { position: absolute; inset: 30% 24% 30% 24%; display: grid; place-items: center; }
+	.rm-face .mid svg { width: 100%; height: auto; max-height: 100%; }
 	.rm-face .star { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; color: var(--accent-2); }
 	.rm-face.wild { border-color: var(--accent-2); box-shadow: inset 0 0 0 2px var(--accent-2), 0 1px 3px var(--scrim); }
 	.rm-face.joker { color: var(--accent-2); }
 	.rm-face.joker .ix { font-size: 12px; letter-spacing: 0; color: var(--accent-2); }
-	.rm-face.joker .mid { inset: 30% 8% 8% 8%; }
+	.rm-face.joker .mid { inset: 26% 22% 26% 22%; }
 	.rm-face.mini { width: 30px; height: 42px; border-radius: 5px; flex: none; }
 	.rm-face.mini .ix { left: 2px; top: 2px; font-size: 12px; }
 	.rm-face.mini .ix svg { width: 10px; height: 10px; }
-	.rm-face.mini .mid, .rm-face.mini .star { display: none; }
+	.rm-face.mini .mid, .rm-face.mini .star, .rm-face.mini .ix.br { display: none; }
 	.rm-face.mini.dead { opacity: 0.75; border-style: dashed; }
-	.rm-back { box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); box-shadow: 0 1px 3px var(--scrim);
-		background: repeating-linear-gradient(45deg, var(--accent-2) 0 4px, var(--surface-2) 4px 9px); }
 	.rm-sheet { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; padding: 64px 12px 12px; box-sizing: border-box; }
 	.rm-panel { background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 14px; width: min(100%, 420px); box-shadow: 0 0 24px var(--glow);
 		display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; max-height: 100%; overflow: auto; }
@@ -206,10 +247,12 @@ function face(id, { mini = false, dead = false } = {}) {
 	f.setAttribute("aria-hidden", "true");
 	if (RM.isPrinted(id)) {
 		f.classList.add("joker");
-		f.append(el("span", "ix", mini ? "JK" : "JOKER"));
+		const jx = el("span", "ix", mini ? "JK" : "JOKER");
+		const jb = jx.cloneNode(true);
+		jb.classList.add("br");
 		const m = el("div", "mid");
 		m.append(svg(STAR));
-		f.append(m);
+		f.append(m, jx, jb);
 		return f;
 	}
 	const suit = RM.suitOf(id);
@@ -218,7 +261,9 @@ function face(id, { mini = false, dead = false } = {}) {
 	ix.append(svg(SUIT_ART[suit]));
 	const m = el("div", "mid");
 	m.append(svg(SUIT_ART[suit]));
-	f.append(m, ix);
+	const br = ix.cloneNode(true);
+	br.classList.add("br");
+	f.append(m, ix, br);
 	if (view?.wild && RM.rankOf(id) === view.wild) {
 		f.classList.add("wild");
 		const s = svg(STAR);
@@ -251,7 +296,7 @@ const statusEl = el("div", "rm-status");
 statusEl.setAttribute("role", "status");
 const seatsEl = el("div", "rm-seats");
 const mid = el("div", "rm-mid");
-const tableEl = el("div", "rm-table");
+const tableEl = el("div", "rm-table cd-felt");
 const said = el("div", "rm-said");
 said.setAttribute("aria-live", "polite");
 const bar = el("div", "rm-bar");
@@ -261,15 +306,22 @@ handEl.setAttribute("aria-label", "Your cards");
 const nextEl = el("div", "rm-next");
 nextEl.hidden = true;
 nextEl.setAttribute("aria-label", "The next game");
-stage.append(statusEl, seatsEl, mid, handEl, nextEl);
+const whyEl = el("div", "rm-why");
+whyEl.setAttribute("role", "status");
+stage.append(statusEl, seatsEl, mid, handEl, whyEl, nextEl);
 document.body.append(stage);
 
 // The table's three places, kept (not redrawn) so a drag can find them.
-const stockEl = button("rm-pick", null, () => canDraw() && arcade.act({ draw: "stock" }));
+// Not disabled when they do not take a tap: a tap then says why.
+const stockEl = button("rm-pick", null, () => {
+	if (canDraw() && view.stock) arcade.act({ draw: "stock" });
+	else say(stockWhy());
+});
 stockEl.id = "rm-stock";
 const pileEl = button("rm-pick", null, () => {
 	if (canDraw() && view.canTake) arcade.act({ draw: "pile" });
 	else if (canPlay() && picked != null) discard(picked);
+	else say(pileWhy());
 });
 pileEl.id = "rm-pile";
 const finishEl = el("div", "rm-finish", "FINISH");
@@ -286,6 +338,8 @@ let sheet = null;
 let shownLog = 0;
 let nextTimer = 0;
 const NEXT_MS = 15000;
+let edge = null; // the card just discarded and by whom: { card, seat, until }
+const EDGE_MS = 1600;
 
 const amHost = () => arcade.party?.host === arcade.party?.self;
 const inDeal = () => !!view && view.you >= 0 && view.phase === "play" && view.status[view.you] === "in";
@@ -335,14 +389,65 @@ function alone(id) {
 	groups.push([id]);
 	arrange(groups);
 }
-/** SORT: the hand in its best melds, the rest by suit. */
+/** SORT: the hand in its best melds, the rest by suit (each card glides to its new place). */
 function sortHand() {
 	const best = RM.count(view.cards, view.wild);
 	const used = new Set(best.groups.flat());
 	const rest = view.cards.filter((c) => !used.has(c));
 	const bySuit = RM.SUITS.map((s) => rest.filter((c) => RM.suitOf(c) === s).sort((a, b) => (a % 13) - (b % 13))).filter((g) => g.length);
 	const jokers = rest.filter(RM.isPrinted);
-	arrange([...best.groups, ...bySuit, ...(jokers.length ? [jokers] : [])]);
+	glide(() => arrange([...best.groups, ...bySuit, ...(jokers.length ? [jokers] : [])]));
+}
+/** Each card glides from where it was to where `change` puts it. */
+function glide(change) {
+	const before = new Map([...handEl.querySelectorAll(".rm-card")].map((c) => [c.dataset.card, c.getBoundingClientRect()]));
+	change();
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	for (const c of handEl.querySelectorAll(".rm-card")) {
+		const a = before.get(c.dataset.card);
+		if (!a) continue;
+		const b = c.getBoundingClientRect();
+		const [dx, dy] = [a.left - b.left, a.top - b.top];
+		// translate, not transform: the fan's own transform stays.
+		if (dx || dy) c.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: 260, easing: "ease-out" });
+	}
+}
+
+// ------------------------------------------------- why a move is not on
+// Worked out from this phone's view; the host still decides.
+const notYours = () => (view.you < 0 ? "" : !inDeal() ? "You are out of this deal" : `Not your turn: ${nameOf(view.turn)} is playing`);
+function stockWhy() {
+	if (view.phase !== "play") return "";
+	if (!myTurn()) return notYours();
+	if (view.drawn) return "You have drawn: now discard or declare";
+	return view.stock ? "" : "The stock is empty";
+}
+function pileWhy() {
+	if (view.phase !== "play") return "";
+	if (!myTurn()) return notYours();
+	if (view.drawn) return "Tap a card, then the pile, to discard it";
+	if (view.top == null) return "The pile is empty: draw from the stock";
+	if (RM.isJoker(view.top, view.wild)) return "A joker on the pile can't be taken";
+	return "";
+}
+/** A tap on a card: why it cannot be thrown now (empty when it can). */
+function cardWhy() {
+	if (view.phase !== "play" || canPlay()) return "";
+	if (!myTurn()) return `${notYours()}. You can still arrange.`;
+	return "Draw first: from the stock or the pile";
+}
+let whyTimer = 0;
+/** Say why, over the hand, for a moment. */
+function say(text) {
+	if (!text) return;
+	const hand = handEl.getBoundingClientRect();
+	const top = stage.getBoundingClientRect().top;
+	whyEl.style.top = `${Math.max(56, hand.top - top - 44)}px`;
+	whyEl.textContent = text;
+	whyEl.classList.add("on");
+	clearTimeout(whyTimer);
+	whyTimer = setTimeout(() => whyEl.classList.remove("on"), 2200);
+	arcade.haptic?.(20);
 }
 
 /** Declare with `id` as the finish card: at once when it is a declaration, else ask (a wrong one costs 80). */
@@ -380,7 +485,7 @@ const drag = cardDrag({
 	],
 	sources: () => {
 		if (!canDraw()) return [];
-		const list = [{ el: stockEl, name: "stock", face: () => el("div", "rm-back") }];
+		const list = [{ el: stockEl, name: "stock", face: () => el("div", "cd-back") }];
 		if (view.canTake && view.top != null) list.push({ el: pileEl, name: "pile", face: () => face(view.top) });
 		return list;
 	},
@@ -440,13 +545,23 @@ function renderSeats() {
 			const st = v.status[i];
 			const box = el("div", `rm-seat${v.turn === i && v.phase === "play" ? " on" : ""}${st === "dropped" || st === "wrong" || st === "out" || v.gone[i] ? " off" : ""}${st === "won" ? " won" : ""}`);
 			box.dataset.seat = String(i);
-			box.append(seatMark(i), el("span", "nm", nameOf(i)));
-			if (v.dealer === i) box.append(el("span", "tag", "D"));
+			const mark = el("span", `rm-mark${v.dealer === i ? " d" : ""}`);
+			mark.append(seatMark(i));
+			if (v.dealer === i) mark.append(el("span", "rm-dealer", "D"));
+			box.append(mark, el("span", "nm", nameOf(i)));
+			const isOut = pool() && (v.out[i] || st === "out");
 			// Cards held, as a little card; else why they are not playing.
 			if (v.phase === "play" && st === "in") box.append(el("span", "cnt", String(v.counts[i])));
-			else if (STATUS_WORDS[st]) box.append(el("span", "tag", STATUS_WORDS[st]));
-			if (pool()) box.append(el("b", "", `${v.totals[i]}`));
-			box.title = `${nameOf(i)}: ${v.phase === "play" && st === "in" ? `${v.counts[i]} cards` : (STATUS_WORDS[st] ?? "")}${pool() ? `, ${v.totals[i]} of ${v.pool}` : ""}${v.dealer === i ? ", dealer" : ""}`;
+			else if (STATUS_WORDS[st] && !(isOut && st === "out")) box.append(el("span", "tag", STATUS_WORDS[st]));
+			if (pool()) {
+				// The running total, its fill towards the pool, and OUT once it is reached.
+				const t = el(isOut ? "span" : "b", `tot${isOut ? " out" : ""}`, isOut ? "OUT" : `${v.totals[i]}`);
+				t.dataset.total = String(v.totals[i]);
+				box.append(t);
+				box.style.setProperty("--fill", `${Math.min(100, Math.round((v.totals[i] / v.pool) * 100))}%`);
+				box.classList.toggle("hot", !isOut && v.totals[i] >= v.pool * 0.75);
+			}
+			box.title = `${nameOf(i)}: ${v.phase === "play" && st === "in" ? `${v.counts[i]} cards` : (STATUS_WORDS[st] ?? "")}${pool() ? `, ${v.totals[i]} of ${v.pool}${isOut ? ", out" : ""}` : ""}${v.dealer === i ? ", dealer" : ""}`;
 			box.setAttribute("aria-label", box.title);
 			return box;
 		}),
@@ -463,19 +578,34 @@ function renderTable() {
 		cut.append(face(v.cut));
 		stockWrap.append(cut);
 	}
-	stockEl.replaceChildren(v.stock ? el("div", "rm-back") : el("span", "rm-empty", "empty"));
-	stockEl.disabled = !(canDraw() && v.stock);
+	stockEl.replaceChildren(v.stock ? el("div", "cd-back") : el("span", "rm-empty", "empty"));
+	stockEl.setAttribute("aria-disabled", String(!(canDraw() && v.stock)));
 	stockEl.classList.toggle("can", canDraw());
 	stockEl.setAttribute("aria-label", `The stock, ${v.stock} cards${canDraw() ? ": tap to draw" : ""}`);
 	stockWrap.append(stockEl);
 	const stock = el("div", "rm-spot");
-	const wildWord = el("span", "");
-	wildWord.append(document.createTextNode("Stock "), el("b", "", String(v.stock)), document.createTextNode(` · wild ${v.wild ?? ""}`));
-	stock.append(stockWrap, wildWord);
-	// The pile: its top card, or empty.
+	const stockWord = el("span", "");
+	stockWord.append(document.createTextNode("Stock "), el("b", "", String(v.stock)));
+	stock.append(stockWrap, stockWord);
+	// The wild rank, as a badge over the table (the cut card shows it too).
+	const note = el("div", "rm-tablenote");
+	if (v.wild) {
+		const w = el("span", "rm-wild");
+		w.dataset.wild = v.wild;
+		w.append(svg(STAR), document.createTextNode(`WILD: ${v.wild === "A" ? "Aces" : `${v.wild}s`}`));
+		w.setAttribute("aria-label", `${v.wild === "A" ? "Aces" : `${v.wild}s`} are wild`);
+		note.append(w);
+	}
+	// The pile: its top card, or empty; just thrown, its edge in the thrower's colour.
 	pileEl.replaceChildren(v.top != null ? face(v.top) : el("span", "rm-empty", "pile"));
+	if (edge && edge.card === v.top && Date.now() < edge.until) {
+		const f = pileEl.firstElementChild;
+		f.classList.add("by");
+		f.dataset.by = String(edge.seat);
+		f.style.setProperty("--by", `var(--p${((cols[edge.seat] ?? edge.seat) % 8) + 1})`);
+	}
 	const takeable = canDraw() && v.canTake;
-	pileEl.disabled = !(takeable || canPlay());
+	pileEl.setAttribute("aria-disabled", String(!(takeable || canPlay())));
 	pileEl.classList.toggle("can", takeable || (canPlay() && picked != null));
 	pileEl.setAttribute("aria-label", `The discard pile, ${v.pile} cards${v.top != null ? `, ${cardWords(v.top)} on top` : ""}${takeable ? ": tap to take it" : canPlay() ? ": discard here" : ""}`);
 	if (v.top != null && RM.isJoker(v.top, v.wild)) pileEl.append(el("span", "rm-lock", "no take"));
@@ -489,7 +619,7 @@ function renderTable() {
 	finishEl.setAttribute("aria-label", "Finish: lay a card here to declare");
 	const fin = el("div", "rm-spot");
 	fin.append(finishEl, el("span", "", "declare"));
-	tableEl.replaceChildren(stock, pile, fin);
+	tableEl.replaceChildren(note, stock, pile, fin);
 }
 
 function renderBar() {
@@ -509,11 +639,11 @@ function renderBar() {
 		);
 	} else bar.append(button("rm-btn", "SORT", sortHand, "Lay your hand in its best melds"));
 	if (canPlay()) {
-		const d = button("rm-btn", "DISCARD", () => discard(picked));
-		d.disabled = !has;
+		const d = button("rm-btn", "DISCARD", () => (has ? discard(picked) : say("Tap a card to discard first")));
+		d.setAttribute("aria-disabled", String(!has));
 		const finishWith = has ? picked : v.ready;
-		const c = button(`rm-btn${v.ready != null && (!has || picked === v.ready) ? " go" : ""}`, "DECLARE", () => declare(finishWith));
-		c.disabled = finishWith == null;
+		const c = button(`rm-btn${v.ready != null && (!has || picked === v.ready) ? " go" : ""}`, "DECLARE", () => (finishWith != null ? declare(finishWith) : say("Tap the card to finish with first")));
+		c.setAttribute("aria-disabled", String(finishWith == null));
 		bar.append(d, c);
 	} else if (canDraw()) {
 		const armed = Date.now() - dropArmed < 3000;
@@ -536,7 +666,7 @@ function renderBar() {
 function handSizes(groups) {
 	const W = Math.min(handEl.clientWidth || stage.clientWidth - 16, 640);
 	const ST = 44;
-	const cw = Math.max(50, Math.min(68, Math.floor(W / 6)));
+	const cw = Math.max(50, Math.min(72, Math.floor(W / 5.6)));
 	const pad = cw - ST;
 	// Rows the groups take (flex-wrap: a group too wide wraps within itself).
 	let rows = 1;
@@ -598,6 +728,7 @@ function groupEl(g, k, live) {
 				picked = picked === id ? null : id;
 				render();
 				handEl.querySelector(`[data-card="${id}"]`)?.focus();
+				if (picked === id) say(cardWhy());
 			});
 			b.addEventListener("keydown", (e) => {
 				if (picked !== id || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
@@ -608,6 +739,11 @@ function groupEl(g, k, live) {
 		}
 		box.append(b);
 	}
+	// A very gentle arc within a group that sits on one line (a wrapped one
+	// stays flat): enough to look held, never enough to hide a corner index.
+	const W = Math.min(handEl.clientWidth || stage.clientWidth - 16, 640);
+	const hw = parseFloat(handEl.style.getPropertyValue("--hw")) || 60;
+	if (g.length > 1 && g.length * 44 + hw - 44 <= W) cardDrag.fan(box, { card: ".rm-card", spread: 1.2 });
 	return box;
 }
 
@@ -622,7 +758,7 @@ function fitHand() {
 }
 
 function sizes() {
-	const w = Math.max(44, Math.min(62, Math.floor(stage.clientWidth / 7)));
+	const w = Math.max(44, Math.min(64, Math.floor(stage.clientWidth / 6.4)));
 	stage.style.setProperty("--tw", `${w}px`);
 	stage.style.setProperty("--th", `${Math.round(w * 1.4)}px`);
 }
@@ -810,6 +946,14 @@ arcade.on("view", ({ state }) => {
 		placeDraw = null;
 	}
 	if (!before || before.match !== state.match) shownLog = 0;
+	// A card just thrown on the pile: whose, for its edge.
+	if (before && state.top != null && state.top !== before.top) {
+		const by = [...state.log].reverse().find((e) => e.kind === "discard" && e.card === state.top)?.seat;
+		if (by != null) {
+			edge = { card: state.top, seat: by, until: Date.now() + EDGE_MS };
+			setTimeout(() => pileEl.querySelector(".rm-face.by")?.classList.remove("by"), EDGE_MS);
+		}
+	}
 	// A card dragged in from the stock or the pile goes where it was let go.
 	if (placeDraw && state.drawn && state.cards.length > placeDraw.had.size) {
 		const got = state.cards.find((c) => !placeDraw.had.has(c));
