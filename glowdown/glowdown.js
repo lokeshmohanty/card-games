@@ -488,7 +488,8 @@ function renderTable() {
 		info.append(e);
 	}
 	const canPass = myTurn() && (view.drawn != null || view.echo) && !picking;
-	sortBtn.hidden = !(view.phase === "play" && view.hand.length > 1);
+	// Not while a sheet (a PRISM's suit, a GIFT) covers the bar: it would sit under it.
+	sortBtn.hidden = !(view.phase === "play" && view.hand.length > 1) || !!sheet;
 	// PASS keeps its place in the bar while nothing else is in it.
 	passBtn.style.visibility = canPass ? "visible" : "hidden";
 	passBtn.hidden = !canPass && !sortBtn.hidden;
