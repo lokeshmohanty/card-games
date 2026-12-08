@@ -552,6 +552,16 @@ console.log("\nsnapshot and restore (a handover mid-deal)");
 	check("a snapshot round-trips unchanged", JSON.stringify(round.snapshot()) === JSON.stringify(heir.snapshot()) && JSON.stringify(round.result()) === JSON.stringify(heir.result()));
 }
 
+console.log("\na person beside the host (a local seat)");
+{
+	// docs/sdk-v2.md "People on the host's phone": a PERSON is a bot id marked
+	// local, played on the host's phone. Not a bot here, so a turn it is left
+	// on by its own move (leading again after taking a trick) waits for them.
+	const g = game();
+	g.init({ seats: [{ id: "p0" }, { id: "p1", bot: true, local: true }, { id: "p2", bot: true }, { id: "p3", bot: true }], seed: 5, match: 0, first: "p0" });
+	check("the local seat is not counted a bot; the others still are", g.view({ seat: "p0" }).bots.join() === "false,false,true,true", g.view({ seat: "p0" }).bots.join());
+}
+
 console.log("\nthe bots bid");
 {
 	const bidFor = (hand, auction = [], dealer = 0) => {

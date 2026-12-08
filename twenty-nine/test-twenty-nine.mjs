@@ -353,6 +353,16 @@ console.log("\nthe facts the arcade's achievements read (seatFacts)");
 	check("the result: each player's side's points, the other's, its largest deficit and the goal", JSON.stringify(r?.seatFacts?.p0) === '{"ours":6,"theirs":5,"behind":2,"goal":6}' && r.seatFacts.p1.behind === 1, JSON.stringify(r?.seatFacts));
 }
 
+console.log("\na person beside the host (a local seat)");
+{
+	// docs/sdk-v2.md "People on the host's phone": a PERSON is a bot id marked
+	// local, played on the host's phone. Not a bot here, so a turn it is left
+	// on by its own move (leading again after taking a trick) waits for them.
+	const g = game();
+	g.init({ seats: [{ id: "p0" }, { id: "p1", bot: true, local: true }, { id: "p2", bot: true }, { id: "p3", bot: true }], seed: 5, match: 0, first: "p0" });
+	check("the local seat is not counted a bot; the others still are", g.view({ seat: "p0" }).bots.join() === "false,false,true,true", g.view({ seat: "p0" }).bots.join());
+}
+
 console.log("\nthe bots bid and play sensibly, and finish games");
 {
 	let finished = 0;

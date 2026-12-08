@@ -1314,7 +1314,10 @@
 					house: cleanHouse(saved),
 					next: null, // the rules picked at the end for PLAY AGAIN (setNext)
 					seats: ids,
-					bots: seats.map((p) => !!p.bot),
+					// A PERSON beside the host (`local`, docs/sdk-v2.md "People on the
+					// host's phone") is a bot id the platform plays for them: not a bot here,
+					// so carryOn never finishes their turn for them (Rummy's discard after a draw).
+					bots: seats.map((p) => !!p.bot && !p.local),
 					gone: ids.map(() => false),
 					dealer,
 					firstDealerId: ids[dealer] ?? null,

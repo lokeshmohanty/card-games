@@ -722,6 +722,33 @@ console.log("\nwho deals goes round");
 	check("each deal the next seat deals, and the one after plays first", v(p).dealer === (d + 1) % 3 && v(p).turn === (d + 2) % 3 && v(p).deal === 2);
 }
 
+console.log("\na person beside the host (a local seat)");
+{
+	// docs/sdk-v2.md "People on the host's phone": a PERSON at the quick table
+	// is a bot id marked local, played on the host's phone. It must not be
+	// treated as a bot: a real bot left on turn by its own draw discards at
+	// once (carryOn); the person beside you draws, then chooses a discard.
+	const g = game();
+	g.init({ seats: [{ id: "p0" }, { id: "p1", bot: true, local: true }, { id: "p2", bot: true }], seed: 5, match: 0, first: "p0" });
+	if (v(g).phase === "setup") {
+		g.apply({ action: { house: {} }, by: "p0" });
+		g.apply({ action: { start: true }, by: "p0" });
+	}
+	const at = (turn) => {
+		const snap = g.snapshot();
+		snap.s.turn = turn;
+		snap.s.drawn = false;
+		g.restore({ snapshot: snap });
+	};
+	at(1);
+	check("the local seat is not counted a bot", v(g).bots.join() === "false,false,true", v(g).bots.join());
+	check("…its draw is taken", g.apply({ action: { draw: "stock" }, by: "p1" }) === undefined);
+	check("…and its turn waits for its own discard (no bot finishes it)", v(g, "p1").turn === 1 && v(g, "p1").drawn === true && v(g, "p1").cards.length === 14);
+	at(2);
+	g.apply({ action: { draw: "stock" }, by: "p2" });
+	check("a real bot's draw is carried on to its discard, as before", v(g).turn !== 2 && v(g).counts[2] === 13, JSON.stringify({ turn: v(g).turn, n: v(g).counts[2] }));
+}
+
 console.log("\nthe bots");
 {
 	// Declares when it can.

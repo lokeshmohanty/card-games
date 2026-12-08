@@ -30,6 +30,7 @@ The host can switch this off before the first game; it is on to begin with. Once
 Asha bids 18 on J, 9 and A of hearts and the J of spades, and lays the 7 of hearts aside: hearts are trumps. Ben, on the other side, can't follow a spade lead and asks for the trump. Hearts are shown, and Ben, who holds a heart, has to play it. If Asha and her partner take 18 or more points between them, their side scores a game point.
 
 ## Controls
+- Playing with someone beside you on one phone: pass it when the screen says **Pass to …**, and let them tap **TAP WHEN READY** with nobody else looking. Each of you sees only your own cards.
 - Tap a number to bid it, or **PASS**.
 - As the bidder, tap a card to lay it aside: its suit is the trump. Or tap **SEVENTH CARD** to leave the trump to your seventh card; it sits face down in your hand until it is shown.
 - Tap a card to play it, or drag it onto the table. Cards you may play are raised and outlined; the others sit lower, and a tap on one says why it can't be played. Drag a card along your hand to put it where you like; **SORT** puts the hand back in order, by suit and then rank.
