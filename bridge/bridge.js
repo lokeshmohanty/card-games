@@ -844,7 +844,8 @@ function renderDummy() {
 	dummyEl.classList.toggle("live", fromDummy);
 	dummyEl.classList.toggle("turn", v.turn === v.dummy);
 	const lbl = [seatMark(v.dummy), document.createTextNode("Dummy: "), el("b", "", `${nameOf(v.dummy)} (${BR.SEAT_MARKS[v.dummy]})`)];
-	lbl.push(document.createTextNode(v.declarer === v.you ? (fromDummy ? " · your play from here" : " · you play it") : ` · ${nameOf(v.declarer)} plays it`));
+	const mine = sharing() ? `${seatName(v.you)}'s` : "your";
+	lbl.push(document.createTextNode(v.declarer === v.you ? (fromDummy ? ` · ${mine} play from here` : sharing() ? ` · ${seatName(v.you)} plays it` : " · you play it") : ` · ${nameOf(v.declarer)} plays it`));
 	dummyLbl.replaceChildren(...lbl);
 	const ids = [...v.dummyCards].sort(bySuit);
 	const W = Math.min(dummyEl.clientWidth || stage.clientWidth - 16, 640);
