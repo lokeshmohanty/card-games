@@ -591,7 +591,7 @@ function noted(kind, seat, from, to, ran) {
  * a pair shown rises from its player's hand, the K and Q of trump face up
  * for a moment, and goes back.
  */
-function showTrump(e, next, delay) {
+function showTrump(e, before, delay) {
 	const v = view;
 	const badge = tableEl.querySelector(".tn-trump");
 	if (e.kind === "trump") {
@@ -604,7 +604,8 @@ function showTrump(e, next, delay) {
 		if (!badge) return 0;
 		noted("reveal", e.by, "trump", "trump", cardDrag.arrive(badge.querySelector(".face") ?? badge, badge, { delay, flip: true, ms: 420 }));
 		// Asked for (not played): the card laid aside goes back to the bidder's hand.
-		const played = next?.kind === "play" && next.seat === e.seat;
+		// (It is played only as the bidder's last card: their hand was empty.)
+		const played = e.seat === e.by && before.counts[e.by] === 0;
 		if (played || e.by === v.you) return 420;
 		noted("return", e.by, "trump", "seat", cardDrag.depart(badge, handSpot(e.by), { delay: delay + 420, ms: 360, size: cardSize() }));
 		return 780;
@@ -941,7 +942,7 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 	// The trump's moves (a first view, or a new match, just appears).
 	if (before && before.match === state.match) {
 		let t = 0;
-		fresh.forEach((e, k) => (t += showTrump(e, fresh[k + 1], t)));
+		for (const e of fresh) t += showTrump(e, before, t);
 	}
 	if (!holdTrick) setTimeout(() => arcade.idle?.(), cardDrag.flying);
 }));
