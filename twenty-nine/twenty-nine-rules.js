@@ -15,7 +15,8 @@
 // A hand: four cards each, an auction from the player after the dealer (bids
 // 16 to 28; once you pass you are out of it; if the first three pass, the
 // fourth must bid 16). The highest bidder picks the trump in secret by laying
-// one of their cards aside face down. Four more cards each, then eight tricks,
+// one of their cards aside face down, or chooses the seventh card (below).
+// Four more cards each, then eight tricks,
 // led first by the player after the dealer. Follow suit if you can. If you
 // can't, you may ask for the trump to be shown: the bidder turns the card
 // up, it goes back into their hand, and you must play a trump if you hold
@@ -35,6 +36,13 @@
 // picked at the end ("Next game: … · CHANGE": `nextGame()` / `setNext()`); one
 // person with three bots deals straight away with the rules last played on
 // the host's phone (`last()`), or the defaults.
+//
+// The seventh card (Lokesh, 2026-12-08; always offered): instead of laying a
+// card aside, the bidder may choose SEVENTH CARD. After the second four are
+// dealt, the bidder's seventh card (the third of their second four) is laid
+// aside face down unseen, by the bidder too: its suit is the trump. From
+// there it is the hidden trump as usual, except that the bidder does not know
+// it either (`knownTrump`, the view) until it is shown.
 //
 // The pair (a house rule, on unless the host turns it off): once the trump is
 // shown, a player holding its K and Q whose side has won a trick may show the
@@ -147,6 +155,7 @@
 			s.bid = 0;
 			s.trump = null;
 			s.aside = null;
+			s.seventh = false;
 			s.revealed = false;
 			s.revealedBy = -1;
 			s.mustTrump = -1;
@@ -262,6 +271,19 @@
 			}
 			if (s.phase === "trump") {
 				if (me !== s.bidder) return "the bidder is picking the trump";
+				if (a.seventh === true) {
+					// The seventh card: dealt, then laid aside unseen, the bidder's
+					// seventh card (the third of their second four).
+					deal4(s.stock);
+					s.stock = [];
+					s.seventh = true;
+					s.aside = s.hands[me].splice(6, 1)[0];
+					s.trump = suitOf(s.aside);
+					s.phase = "play";
+					s.turn = next(s.dealer);
+					event({ kind: "trump", seat: me, seventh: true });
+					return;
+				}
 				if (!Number.isInteger(a.trump) || !s.hands[me].includes(a.trump)) return "lay one of your cards aside for the trump";
 				s.hands[me].splice(s.hands[me].indexOf(a.trump), 1);
 				s.aside = a.trump;
@@ -291,7 +313,8 @@
 				return;
 			}
 			if (a.play === undefined) return "play a card";
-			const id = a.play;
+			// The seventh card is played unseen: the bidder's view calls it -1.
+			const id = a.play === -1 && s.seventh && me === s.bidder && s.aside !== null ? s.aside : a.play;
 			const ok = legal(me);
 			if (!ok.includes(id)) {
 				if (!s.hands[me].includes(id) && id !== s.aside) return "that card is not in your hand";
@@ -299,7 +322,7 @@
 				return "follow suit";
 			}
 			if (id === s.aside) {
-				// The bidder's last card is the one laid aside: playing it shows the trump.
+				// The bidder's last card is the one laid aside (the seventh card too): playing it shows the trump.
 				s.aside = null;
 				s.revealed = true;
 				s.revealedBy = me;
@@ -335,11 +358,13 @@
 		function botTrump(i) {
 			const { suit } = estimate(s.hands[i]);
 			const mine = s.hands[i].filter((c) => suitOf(c) === suit);
+			// No clear suit (four suits, or two small cards of one): leave it to the seventh card.
+			if (mine.length < 2 || (mine.length === 2 && !mine.some((c) => order(c) <= 1))) return { seventh: true };
 			// Lay aside the weakest card of the suit: it comes back when shown.
 			return { trump: mine.reduce((a, b) => (order(b) > order(a) ? b : a)) };
 		}
-		/** The trump as this seat knows it: the bidder always, everyone once shown. */
-		const knownTrump = (i) => (s.revealed || i === s.bidder ? s.trump : null);
+		/** The trump as this seat knows it: the bidder (unless it is the seventh card), everyone once shown. */
+		const knownTrump = (i) => (s.revealed || (i === s.bidder && !s.seventh) ? s.trump : null);
 		function botPlay(i) {
 			if (canPair(i)) return { pair: true };
 			const ok = legal(i);
@@ -375,7 +400,7 @@
 				return { play: high(side.length ? side : ok) };
 			}
 			if (!s.revealed && canReveal(i)) {
-				const holds = i === s.bidder ? true : null; // the bidder knows; anyone else asks blind
+				const holds = knownTrump(i) ? true : null; // the bidder knows (not the seventh card); anyone else asks blind
 				if ((holds && pts >= 1 && hasSuit(i, s.trump)) || (holds === null && pts >= 2 && !partner)) return { reveal: true };
 			}
 			if (s.revealed && !partner) {
@@ -510,9 +535,11 @@
 					bids: (s.bids ?? []).map((b) => ({ ...b })),
 					bidder: s.bidder ?? -1,
 					bid: s.bid ?? 0,
-					// The trump: the bidder's own secret until it is shown.
-					trump: s.revealed || open || (you >= 0 && you === s.bidder) ? (s.trump ?? null) : null,
-					aside: s.aside != null ? (you === s.bidder ? s.aside : -1) : null,
+					// The trump: the bidder's own secret until it is shown (the
+					// seventh card a secret from the bidder too: -1, face down).
+					trump: s.revealed || open || (you >= 0 && you === s.bidder && !s.seventh) ? (s.trump ?? null) : null,
+					aside: s.aside != null ? (you === s.bidder && !s.seventh ? s.aside : -1) : null,
+					seventh: !!s.seventh,
 					revealed: !!s.revealed,
 					revealedBy: s.revealedBy ?? -1,
 					mustTrump: s.mustTrump ?? -1,
@@ -525,7 +552,7 @@
 					score: [...s.score],
 					outcome: s.outcome ? { ...s.outcome } : null,
 					history: s.history.map((h) => ({ ...h })),
-					legal: play ? legal(you) : [],
+					legal: play ? legal(you).map((c) => (s.seventh && c === s.aside ? -1 : c)) : [],
 					canReveal: play && you >= 0 && canReveal(you),
 					canPair: play && you >= 0 && canPair(you),
 					minBid: Math.max(MIN_BID, (s.high ?? 0) + 1),
