@@ -1024,7 +1024,10 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 			const taker = holdTrick && !held() && seatEl(holdTrick.winner);
 			if (taker) cardDrag.sweep(trickEl.querySelectorAll(".br-slot"), taker);
 			trickEl.classList.remove("held");
+			// Only this trick's hold ends: one taken meanwhile is on show now, for its own while.
+			const was = holdTrick;
 			setTimeout(() => {
+				if (holdTrick !== was) return;
 				holdTrick = null;
 				render();
 				arcade.idle?.();
