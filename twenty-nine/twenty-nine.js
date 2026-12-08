@@ -446,11 +446,12 @@ function renderTable() {
 	}
 	tableEl.replaceChildren(trumpBadge(), seatBox(at[2]), blank(), seatBox(at[1]), trickEl, seatBox(at[3]), sortTool(), seatBox(at[0]), peekTool());
 	// Yours from where it was in your hand; another's face down from their seat, turned face up on the way.
-	for (const [slot, seat] of arriving) {
+	// Several at once (played while the last trick was still on show): one after another, in the order played.
+	arriving.forEach(([slot, seat], k) => {
 		const mine = seat === me();
 		const card = Number(slot.dataset.card);
-		noted("play", seat, mine ? "hand" : "seat", "trick", cardDrag.arrive(slot, mine ? (handWas.get(card) ?? handEl) : handSpot(seat), { flip: !mine, ms: 360 }));
-	}
+		noted("play", seat, mine ? "hand" : "seat", "trick", cardDrag.arrive(slot, mine ? (handWas.get(card) ?? handEl) : handSpot(seat), { flip: !mine, ms: 360, delay: k * 300 }));
+	});
 }
 /** The trump, top left: its suit once this phone knows it; a face-down card until then, which asks for it when that is allowed. */
 function trumpBadge() {

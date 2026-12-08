@@ -959,12 +959,13 @@ function render() {
 	// Yours from where it stood in your hand, the dummy's from its place in the
 	// dummy (both face up); the others' face down from their seats, turned
 	// face up on the way.
-	for (const [slot, seat] of arriving) {
+	// Several at once (played while the last trick was still on show): one after another, in the order played.
+	arriving.forEach(([slot, seat], k) => {
 		const card = Number(slot.dataset.card);
 		const from = seat === view.you ? (handWas.get(card) ?? handCards) : seat === view.dummy && (dummyWas.has(card) || !dummyEl.hidden) ? (dummyWas.get(card) ?? dummyCards) : handSpot(seat);
 		const open = seat === view.you || seat === view.dummy;
-		noted("play", seat, seat === view.you ? "hand" : seat === view.dummy ? "dummy" : "seat", "trick", cardDrag.arrive(slot, from, { flip: !open, ms: 360 }));
-	}
+		noted("play", seat, seat === view.you ? "hand" : seat === view.dummy ? "dummy" : "seat", "trick", cardDrag.arrive(slot, from, { flip: !open, ms: 360, delay: k * 300 }));
+	});
 	arriving = [];
 	// The dummy going down: its cards laid out from its seat, face up one after another, once the opening lead has landed.
 	if (dummyDown && !dummyEl.hidden) {
