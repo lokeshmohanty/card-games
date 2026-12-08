@@ -262,6 +262,7 @@ document.body.append(stage);
 // play it. A tap still plays. The order is this phone's own, kept for the
 // match; cards it has not placed go in by suit.
 let handOrder = null;
+const handOrders = new Map(); // on a shared phone, each seat's own order while another holds it
 let dealing = false; // the next hand drawn is dealt in
 let handLate = false; // a re-render held while a card is in the air
 const drag = cardDrag({
@@ -296,12 +297,20 @@ const amHost = () => arcade.party?.host === arcade.party?.self;
 const me = () => (view && view.you >= 0 ? view.you : 0);
 /** Where seat `i` sits on this phone: 0 bottom (you), 1 left, 2 top, 3 right. */
 const place = (i) => (i - me() + 4) % 4;
-const nameOf = (i) => {
-	if (view && i === view.you) return "You";
+// People beside you (docs/sdk-v2.md "People on the host's phone"; Lokesh,
+// 2026-12-08): with "sameDevice": "private" the platform plays this phone's
+// seats in turn, sends the view of the seat whose hands the phone is in, and
+// puts its pass cover up between two people. So "you" is that seat: the
+// table names it ("Player 2's turn"), never "you", while the phone is shared.
+const sharing = () => (arcade.shared?.length ?? 0) > 1;
+const seatName = (i) => {
 	const id = view?.seats[i];
 	return arcade.party?.members?.find((p) => p.id === id)?.name || `Player ${i + 1}`;
 };
-const sideName = (side) => (view && view.you >= 0 ? (side === TN.sideOf(view.you) ? "Your side" : "Their side") : side === 0 ? "Seats 1 & 3" : "Seats 2 & 4");
+const nameOf = (i) => (view && i === view.you && !sharing() ? "You" : seatName(i));
+/** "YOUR TURN", or "PLAYER 2'S TURN" on a shared phone. */
+const yours = (what) => (sharing() ? `${seatName(view.you).toUpperCase()}'S ${what}` : `YOUR ${what}`);
+const sideName = (side) => (view && view.you >= 0 && !sharing() ? (side === TN.sideOf(view.you) ? "Your side" : "Their side") : side === 0 ? "Seats 1 & 3" : "Seats 2 & 4");
 const myTurn = () => !!view && view.you >= 0 && view.turn === view.you && ["bid", "trump", "play"].includes(view.phase);
 
 function tell(e) {
@@ -327,18 +336,18 @@ function renderStatus() {
 		main = "29";
 		sub = amHost() ? "Pick the rules, then deal" : "The host is picking the rules";
 	} else if (v.phase === "bid") {
-		main = myTurn() ? (v.mustBid ? "YOU MUST BID 16" : "YOUR BID") : `${nameOf(v.turn)} to bid`;
+		main = myTurn() ? (v.mustBid ? `${sharing() ? seatName(v.you).toUpperCase() : "YOU"} MUST BID 16` : yours("BID")) : `${nameOf(v.turn)} to bid`;
 		sub = v.high ? `Highest: ${v.high} by ${nameOf(v.highBy)}` : "Bids from 16 to 28";
 	} else if (v.phase === "trump") {
-		main = myTurn() ? "PICK THE TRUMP" : `${nameOf(v.bidder)} picks the trump`;
+		main = myTurn() ? (sharing() ? `${seatName(v.you).toUpperCase()}: PICK THE TRUMP` : "PICK THE TRUMP") : `${nameOf(v.bidder)} picks the trump`;
 		sub = myTurn() ? "Tap a card to lay it aside, or take the SEVENTH CARD" : "It stays hidden until someone asks";
 	} else if (v.phase === "play") {
-		if (myTurn()) main = v.mustTrump === v.you ? "PLAY A TRUMP" : "YOUR TURN";
+		if (myTurn()) main = v.mustTrump === v.you ? (sharing() ? `${seatName(v.you).toUpperCase()}: PLAY A TRUMP` : "PLAY A TRUMP") : yours("TURN");
 		else main = `${nameOf(v.turn)} to play`;
 		sub = `Trick ${Math.min(8, v.trickNo + 1)} of 8 · ${sideName(TN.sideOf(v.bidder))} need ${v.bid}`;
 	} else if (v.phase === "hand-over" || v.phase === "over") {
 		const o = v.outcome;
-		main = v.phase === "over" ? (v.you >= 0 && TN.sideOf(v.you) === (v.score[0] > v.score[1] ? 0 : 1) ? "YOUR SIDE WINS!" : `${sideName(v.score[0] > v.score[1] ? 0 : 1).toUpperCase()} WIN`) : o.made ? "BID MADE" : "BID MISSED";
+		main = v.phase === "over" ? (v.you >= 0 && !sharing() && TN.sideOf(v.you) === (v.score[0] > v.score[1] ? 0 : 1) ? "YOUR SIDE WINS!" : `${sideName(v.score[0] > v.score[1] ? 0 : 1).toUpperCase()} WIN`) : o.made ? "BID MADE" : "BID MISSED";
 		sub = `${sideName(o.side)} took ${o.points} of ${o.bid}`;
 	}
 	statusEl.replaceChildren(document.createTextNode(main), el("small", "", sub));
@@ -902,6 +911,17 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 	}
 	// More cards in the hand (29 deals four, then four more after the bid): those are dealt too.
 	if (before && before.hand === state.hand && state.cards.length > before.cards.length) dealing = true;
+	// The phone has changed hands (people beside you, the platform's cover
+	// between them): the new hand simply appears. Nothing of the last
+	// person's hand moves or lingers, and each keeps their own order.
+	const passed = !!before && before.you !== state.you;
+	if (passed) {
+		handOrders.set(before.you, handOrder);
+		handOrder = handOrders.get(state.you) ?? null;
+		handWas = new Map();
+		dealing = false;
+		peek = false;
+	}
 	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		holdTrick = null;
@@ -943,7 +963,7 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 	renderSetup();
 	render();
 	// The trump's moves (a first view, or a new match, just appears).
-	if (before && before.match === state.match) {
+	if (before && before.match === state.match && !passed) {
 		let t = 0;
 		for (const e of fresh) t += showTrump(e, before, t);
 	}
@@ -957,4 +977,4 @@ addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
 /** For the tests: the view, whether it is this phone's turn, the trick held on the table, and what was set moving. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), motions: motions.map((m) => ({ ...m })), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), myTurn: myTurn(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse } });
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), seat: arcade.seat ?? null, shared: arcade.shared ?? null, motions: motions.map((m) => ({ ...m })), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), myTurn: myTurn(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse } });

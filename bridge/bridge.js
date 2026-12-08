@@ -300,6 +300,7 @@ document.body.append(stage);
 
 let view = null;
 let handOrder = null;
+const handOrders = new Map(); // on a shared phone, each seat's own order while another holds it
 let late = false; // a re-render held while a card is in the air
 const canPlay = (from, id) => !!view && view.phase === "play" && view.playFrom === from && view.legal.includes(Number(id));
 const toTrick = (from) => () => [{ el: trickEl, name: "trick", accepts: (id) => canPlay(from(), id) }];
@@ -350,12 +351,22 @@ const amHost = () => arcade.party?.host === arcade.party?.self;
 const me = () => (view && view.you >= 0 ? view.you : 0);
 /** Where seat `i` sits on this phone: 0 bottom (you), 1 left, 2 top, 3 right. */
 const place = (i) => (i - me() + 4) % 4;
-const nameOf = (i) => {
-	if (view && i === view.you) return "You";
+// People beside you (docs/sdk-v2.md "People on the host's phone"; Lokesh,
+// 2026-12-08): with "sameDevice": "private" the platform plays this phone's
+// seats in turn, sends the view of the seat whose hands the phone is in, and
+// puts its pass cover up between two people. "You" is that seat: the table
+// names it ("Player 2's call") while the phone is shared. The dummy needs
+// nothing of its own: it is face up for everyone once the lead is down, and
+// the declarer (a person here or not) plays it from the declarer's view.
+const sharing = () => (arcade.shared?.length ?? 0) > 1;
+const seatName = (i) => {
 	const id = view?.seats[i];
 	return arcade.party?.members?.find((p) => p.id === id)?.name || BR.SEAT_NAMES[i];
 };
-const sideName = (side) => (view && view.you >= 0 ? (side === BR.sideOf(view.you) ? "Us" : "Them") : BR.SIDE_NAMES[side]);
+const nameOf = (i) => (view && i === view.you && !sharing() ? "You" : seatName(i));
+/** "YOUR CARD", or "PLAYER 2'S CARD" on a shared phone. */
+const yours = (what) => (sharing() ? `${seatName(view.you).toUpperCase()}'S ${what}` : `YOUR ${what}`);
+const sideName = (side) => (view && view.you >= 0 && !sharing() ? (side === BR.sideOf(view.you) ? "Us" : "Them") : BR.SIDE_NAMES[side]);
 const playing = () => view.phase === "auction" || view.phase === "play";
 /** Whether this phone acts now: its own call or card, or the dummy's card as the declarer. */
 const myMove = () => !!view && view.you >= 0 && playing() && view.actor === view.you;
@@ -381,12 +392,12 @@ function renderStatus() {
 		main = "BRIDGE";
 		sub = amHost() ? "Pick how many Chicagos, then deal" : "The host is picking the rules";
 	} else if (v.phase === "auction") {
-		main = myMove() ? "YOUR CALL" : `${nameOf(v.turn)} to call`;
+		main = myMove() ? yours("CALL") : `${nameOf(v.turn)} to call`;
 		sub = `${nameOf(v.dealer)} dealt · Vulnerable: ${vulWord(v.vul)}`;
 	} else if (v.phase === "play") {
 		const c = v.contract;
-		if (myMove()) main = v.playFrom === v.dummy && v.dummy !== v.you ? "PLAY FROM THE DUMMY" : "YOUR CARD";
-		else if (v.you >= 0 && v.you === v.dummy) main = `You are the dummy: ${nameOf(v.declarer)} plays`;
+		if (myMove()) main = v.playFrom === v.dummy && v.dummy !== v.you ? (sharing() ? `${seatName(v.you).toUpperCase()}: PLAY FROM THE DUMMY` : "PLAY FROM THE DUMMY") : yours("CARD");
+		else if (v.you >= 0 && v.you === v.dummy) main = `${sharing() ? `${seatName(v.you)} is` : "You are"} the dummy: ${nameOf(v.declarer)} plays`;
 		else main = v.turn === v.dummy ? `${nameOf(v.declarer)} plays from the dummy` : `${nameOf(v.turn)} to play`;
 		sub = `${contractText(c)} by ${nameOf(v.declarer)} · trick ${Math.min(13, v.trickNo + 1)} of 13`;
 	} else if (v.phase === "deal-over" || v.phase === "over") {
@@ -400,7 +411,7 @@ function renderStatus() {
 		}
 		if (v.phase === "over") {
 			const w = v.score[0] === v.score[1] ? -1 : v.score[0] > v.score[1] ? 0 : 1;
-			main = w < 0 ? "A DRAW" : v.you >= 0 && BR.sideOf(v.you) === w ? "YOUR SIDE WINS!" : `${BR.SIDE_NAMES[w].toUpperCase()} WIN`;
+			main = w < 0 ? "A DRAW" : v.you >= 0 && !sharing() && BR.sideOf(v.you) === w ? "YOUR SIDE WINS!" : `${BR.SIDE_NAMES[w].toUpperCase()} WIN`;
 		}
 	}
 	statusEl.replaceChildren(document.createTextNode(main), el("small", "", sub));
@@ -1010,6 +1021,16 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 		handOrder = null; // a new deal: by suit, and dealt (the cards fly from the dealer's seat)
 		dealing = !!before;
 	}
+	// The phone has changed hands (people beside you, the platform's cover
+	// between them): the new hand simply appears. Nothing of the last
+	// person's hand moves, and each keeps their own order.
+	if (before && before.you !== state.you) {
+		handOrders.set(before.you, handOrder);
+		handOrder = handOrders.get(state.you) ?? null;
+		handWas = new Map();
+		dealing = false;
+		peek = false;
+	}
 	if (!before || before.match !== state.match) {
 		shownLog = 0;
 		holdTrick = null;
@@ -1061,4 +1082,4 @@ addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
 /** For the tests: the view, whether this phone acts now, and the trick held on the table. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), motions: motions.map((m) => ({ ...m })), myMove: myMove(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse }, busy: held(), late });
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), seat: arcade.seat ?? null, shared: arcade.shared ?? null, motions: motions.map((m) => ({ ...m })), myMove: myMove(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse }, busy: held(), late });

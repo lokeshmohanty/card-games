@@ -352,11 +352,18 @@ const inDeal = () => !!view && view.you >= 0 && view.phase === "play" && view.st
 const myTurn = () => inDeal() && view.turn === view.you;
 const canDraw = () => myTurn() && !view.drawn;
 const canPlay = () => myTurn() && view.drawn;
-const nameOf = (i) => {
-	if (view && i === view.you) return "You";
+// People beside you (docs/sdk-v2.md "People on the host's phone"; Lokesh,
+// 2026-12-08): with "sameDevice": "private" the platform plays this phone's
+// seats in turn, sends the view of the seat whose hands the phone is in, and
+// puts its pass cover up between two people. "You" is that seat: the table
+// names it ("Player 2's turn") while the phone is shared. A draw from the
+// stock stays that person's secret: the cover is up before the next looks.
+const sharing = () => (arcade.shared?.length ?? 0) > 1;
+const seatName = (i) => {
 	const id = view?.seats[i];
 	return arcade.party?.members?.find((p) => p.id === id)?.name || `Player ${i + 1}`;
 };
+const nameOf = (i) => (view && i === view.you && !sharing() ? "You" : seatName(i));
 const KIND_WORDS = { pure: "pure seq", impure: "seq", set: "set" };
 const pool = () => view?.house.mode === "pool";
 
@@ -534,13 +541,13 @@ function renderStatus() {
 		main = "RUMMY";
 		sub = amHost() ? "Pick the game, then deal" : "The host is picking the game";
 	} else if (v.phase === "play") {
-		if (myTurn()) main = v.drawn ? "DISCARD OR DECLARE" : "YOUR TURN: DRAW";
+		if (myTurn()) main = sharing() ? `${seatName(v.you).toUpperCase()}: ${v.drawn ? "DISCARD OR DECLARE" : "DRAW"}` : v.drawn ? "DISCARD OR DECLARE" : "YOUR TURN: DRAW";
 		else if (inDeal()) main = `${nameOf(v.turn)} to play`;
-		else main = v.you >= 0 && v.status[v.you] !== "in" ? `You are out of this deal · ${nameOf(v.turn)} to play` : `${nameOf(v.turn)} to play`;
+		else main = v.you >= 0 && v.status[v.you] !== "in" ? `${sharing() ? `${seatName(v.you)} is` : "You are"} out of this deal · ${nameOf(v.turn)} to play` : `${nameOf(v.turn)} to play`;
 		sub = `Deal ${v.deal} · ${wild}`;
 	} else if (v.phase === "deal-over" || v.phase === "over") {
 		const w = v.outcome?.winner ?? -1;
-		main = v.phase === "over" ? "GAME OVER" : w === v.you ? "YOU WON THE DEAL!" : w >= 0 ? `${nameOf(w).toUpperCase()} WON THE DEAL` : "DEAL OVER";
+		main = v.phase === "over" ? "GAME OVER" : w === v.you && !sharing() ? "YOU WON THE DEAL!" : w >= 0 ? `${nameOf(w).toUpperCase()} WON THE DEAL` : "DEAL OVER";
 		sub = pool() ? `Pool ${v.pool}: reach it and you are out` : "One deal: the lowest count wins";
 	}
 	statusEl.replaceChildren(document.createTextNode(main), el("small", "", sub));
@@ -848,7 +855,7 @@ function renderReveal() {
 	sheet.dataset.sheet = "reveal";
 	const o = v.outcome;
 	const panel = el("div", "rm-panel");
-	panel.append(el("h2", "", o.winner === v.you ? "You won the deal!" : o.winner >= 0 ? `${nameOf(o.winner)} won the deal` : "The deal is over"));
+	panel.append(el("h2", "", o.winner === v.you && !sharing() ? "You won the deal!" : o.winner >= 0 ? `${nameOf(o.winner)} won the deal` : "The deal is over"));
 	const list = el("div", "rm-reveal");
 	const order = v.seats.map((_, i) => i).filter((i) => o.status[i] !== "out");
 	order.sort((a, b) => (a === o.winner ? -1 : b === o.winner ? 1 : o.points[a] - o.points[b]));
@@ -1047,6 +1054,16 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 		picked = null;
 		placeDraw = null;
 	}
+	// The phone has changed hands (people beside you, the platform's cover
+	// between them): the new hand simply appears; nothing picked, dragged or
+	// flying from the last person's carries over.
+	const passed = !!before && before.you !== state.you;
+	if (passed) {
+		picked = null;
+		placeDraw = null;
+		dragDrew = false;
+		dragThrew = null;
+	}
 	if (!before || before.match !== state.match) shownLog = 0;
 	// A card just thrown on the pile: whose, for its edge.
 	if (before && state.top != null && state.top !== before.top) {
@@ -1071,7 +1088,7 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 	} else if (placeDraw && !canDraw() && !state.drawn) placeDraw = null;
 	const fresh = state.log.filter((e) => e.n > shownLog);
 	// Moving only within a game already on the table (a first view, or a new match, just appears).
-	const moving = before && before.match === state.match && before.phase !== "setup" ? fresh : fresh.filter((e) => e.kind === "deal" && before?.match === state.match);
+	const moving = passed ? [] : before && before.match === state.match && before.phase !== "setup" ? fresh : fresh.filter((e) => e.kind === "deal" && before?.match === state.match);
 	if (fresh.length) {
 		said.textContent = tell(fresh.at(-1));
 		shownLog = fresh.at(-1).n;
@@ -1110,4 +1127,4 @@ addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
 /** For the tests: the view, whose turn, the card tapped, where a drawn card is to go, and what was set moving. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], groups: [] }), motions: motions.map((m) => ({ ...m })), myTurn: myTurn(), picked, placeDraw: placeDraw && { group: placeDraw.group, index: placeDraw.index }, host: amHost(), kept: lastHouse && { ...lastHouse } });
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], groups: [] }), seat: arcade.seat ?? null, shared: arcade.shared ?? null, motions: motions.map((m) => ({ ...m })), myTurn: myTurn(), picked, placeDraw: placeDraw && { group: placeDraw.group, index: placeDraw.index }, host: amHost(), kept: lastHouse && { ...lastHouse } });
