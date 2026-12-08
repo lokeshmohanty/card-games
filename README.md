@@ -52,8 +52,12 @@ The card games share one thing, the drag layer, `shared/cards.js`: pick a
 card up and it lifts under the finger, the hand slides apart to make room,
 and it drops onto the trick or the pile, or springs back; the stock and the
 discard pile can be dragged into the hand; Rummy's hand is groups. It also
-deals, flies other players' cards in from their seats and sweeps a trick to
-its taker. Each game draws its own cards and hands the elements over (29,
+deals, flies other players' cards in from their seats (face down, turned up
+on the way) and sweeps a trick to its taker; flies a card someone draws or
+lays aside from where it was to their seat (`depart`); and shows each view
+once the last one's cards have landed (`paced`), so every move another
+player or a quick bot makes is seen happening, in order. `debug().motions`
+lists what was set moving, for tests. Each game draws its own cards and hands the elements over (29,
 Bridge and Rummy use it; a tap still plays everywhere). The arcade
 copies only a game's own folder, so each carries a checked-in copy,
 `cards.js`, written by `node shared/sync.mjs` — edit `shared/cards.js`,

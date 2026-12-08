@@ -75,9 +75,10 @@ style.textContent = `
 	.rm-seat svg { width: 16px; height: 16px; flex: none; }
 	.rm-seat .nm { flex: 1 1 auto; min-width: 0; color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.rm-seat b { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
-	.rm-seat .cnt { flex: none; min-width: 16px; height: 20px; box-sizing: border-box; display: grid; place-items: center; border-radius: 3px; border: 1.5px solid var(--accent-2);
-		font: 600 12px var(--font-mono); color: var(--ink); background: var(--surface-2); }
-	.rm-seat .tag { flex: none; font-family: var(--font-mono); font-size: 0.75rem; padding: 0 3px; border-radius: 4px; border: 1px solid var(--rule); }
+	/* A number in a box has room round it (Lokesh, 2026-12-08: "increase the padding for the numbers and the box around it"): centred, never squeezed. */
+	.rm-seat .cnt { flex: none; min-width: 26px; height: 24px; padding: 3px 7px; box-sizing: border-box; display: grid; place-items: center; border-radius: 5px; border: 1.5px solid var(--accent-2);
+		font: 600 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface-2); }
+	.rm-seat .tag { flex: none; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.2; padding: 3px 7px; border-radius: 5px; border: 1px solid var(--rule); }
 	/* The dealer's button, round, as at a poker table: sitting on the dealer's mark, so it costs the name no room. */
 	.rm-mark { position: relative; flex: none; display: grid; width: 16px; height: 16px; }
 	.rm-mark.d { margin-right: 7px; }
@@ -85,8 +86,8 @@ style.textContent = `
 		background: var(--ink); color: var(--bg); font: 700 12px/1 var(--font-mono); box-shadow: 0 0 0 1.5px var(--bg); }
 	/* A pool's running total, and its fill towards the pool; OUT once it is reached. */
 	.rm-seat { position: relative; overflow: hidden; }
-	.rm-seat .tot { flex: none; font: 600 12px var(--font-mono); color: var(--ink); }
-	.rm-seat .tot.out { padding: 1px 4px; border-radius: 5px; border: 1.5px solid var(--danger); color: var(--danger); font-weight: 700; }
+	.rm-seat .tot { flex: none; font: 600 12px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+	.rm-seat .tot.out { padding: 3px 7px; line-height: 1; border-radius: 5px; border: 1.5px solid var(--danger); color: var(--danger); font-weight: 700; }
 	.rm-seat[style*="--fill"]::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--fill); background: var(--ink-3); opacity: 0.7; }
 	.rm-seat.hot::after { background: var(--danger); }
 	/* The seat whose turn it is: a ring round the chip, and round its mark (a slow pulse, still under reduced motion). */
@@ -170,7 +171,8 @@ style.textContent = `
 	.rm-face.mini .ix { left: 2px; top: 2px; font-size: 12px; }
 	.rm-face.mini .ix svg { width: 10px; height: 10px; }
 	.rm-face.mini .mid, .rm-face.mini .star, .rm-face.mini .ix.br { display: none; }
-	.rm-face.mini.dead { opacity: 0.75; border-style: dashed; }
+	/* Counted, not melded: dimmed, never see-through (the minis overlap; Lokesh, 2026-12-08: "cards should be opaque"). */
+	.rm-face.mini.dead { filter: saturate(0.5) brightness(0.9); border-style: dashed; }
 	.rm-sheet { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); z-index: 5; padding: 64px 12px 12px; box-sizing: border-box; }
 	.rm-panel { background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 14px; width: min(100%, 420px); box-shadow: 0 0 24px var(--glow);
 		display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; max-height: 100%; overflow: auto; }
@@ -340,6 +342,10 @@ let nextTimer = 0;
 const NEXT_MS = 15000;
 let edge = null; // the card just discarded and by whom: { card, seat, until }
 const EDGE_MS = 1600;
+let under = null; // the pile's card under one flying onto it
+let underTimer = 0;
+let dragDrew = false; // this phone's draw was dragged into the hand (it flew there already)
+let dragThrew = null; // the card this phone dragged onto the pile or FINISH (it flew there already)
 
 const amHost = () => arcade.party?.host === arcade.party?.self;
 const inDeal = () => !!view && view.you >= 0 && view.phase === "play" && view.status[view.you] === "in";
@@ -489,10 +495,15 @@ const drag = cardDrag({
 		if (view.canTake && view.top != null) list.push({ el: pileEl, name: "pile", face: () => face(view.top) });
 		return list;
 	},
-	onDrop: (id, name) => (name === "pile" ? discard(Number(id)) : declare(Number(id))),
+	onDrop: (id, name) => {
+		const ok = name === "pile" ? discard(Number(id)) : declare(Number(id));
+		if (ok) dragThrew = Number(id);
+		return ok;
+	},
 	onDraw: (name, at) => {
 		if (!canDraw()) return;
 		placeDraw = { ...at, had: new Set(view.cards) };
+		dragDrew = true;
 		arcade.act({ draw: name });
 	},
 	onArrange: (groups) => arrange(groups),
@@ -598,8 +609,14 @@ function renderTable() {
 	}
 	// The pile: its top card, or empty; just thrown, its edge in the thrower's colour.
 	pileEl.replaceChildren(v.top != null ? face(v.top) : el("span", "rm-empty", "pile"));
+	// While a card flies onto the pile, the one it lands on still shows under it.
+	if (under != null && under !== v.top && v.top != null) {
+		const u = face(under);
+		u.classList.add("rm-under");
+		pileEl.prepend(u);
+	}
 	if (edge && edge.card === v.top && Date.now() < edge.until) {
-		const f = pileEl.firstElementChild;
+		const f = pileEl.querySelector(".rm-face:not(.rm-under)");
 		f.classList.add("by");
 		f.dataset.by = String(edge.seat);
 		f.style.setProperty("--by", `var(--p${((cols[edge.seat] ?? edge.seat) % 8) + 1})`);
@@ -926,6 +943,90 @@ function renderNext() {
 	nextEl.replaceChildren(line, ...opts);
 }
 
+// ------------------------------------------------------------ motion
+// Every card another player moves is seen moving (Lokesh, 2026-12-08: "show
+// the animation of the other placing, picking cards"), from and to their
+// chip's card count: a draw from the stock (a back) or the pile (its face)
+// flies to them, the pile showing the card under it at once; a discard or a
+// declaration flies from them onto the pile, turning face up on the way,
+// landing on the card it covers; the deal goes round from the dealer; at the
+// end each hand shown flies in from its player. Yours too, when tapped (a
+// drag already flew): a drawn card into its place in the hand, a thrown one
+// onto the pile. Views wait their turn on the screen (cardDrag.paced), so a
+// quick bot is still seen draw, then throw. Under reduced motion all of it
+// simply appears (cards.js).
+
+/** Where seat `i`'s cards are: its chip's count (its hand), else its chip. */
+const seatSpot = (i) => seatsEl.querySelector(`.rm-seat[data-seat="${i}"] .cnt`) ?? seatsEl.querySelector(`.rm-seat[data-seat="${i}"]`);
+/** The table as it stood before a view: where its cards were, to fly from. */
+function tableNow() {
+	return {
+		stock: stockEl.getBoundingClientRect(),
+		pile: pileEl.getBoundingClientRect(),
+		pileFace: pileEl.querySelector(".rm-face:not(.rm-under)")?.cloneNode(true) ?? null,
+		hand: new Map([...handEl.querySelectorAll(".rm-card")].map((c) => [Number(c.dataset.card), c.getBoundingClientRect()])),
+	};
+}
+// For the tests: what was set moving, newest last ({ kind, seat, from, to }).
+const motions = [];
+function noted(kind, seat, from, to, ran) {
+	motions.push({ kind, seat, from, to, ran: !!ran });
+	if (motions.length > 60) motions.shift();
+}
+const FLY = 360; // one card's flight
+/** One thing that happened (a log event), shown moving after `delay`; how long it takes. */
+function show(e, pre, before, delay) {
+	const v = view;
+	const mine = e.seat === v.you;
+	if (e.kind === "draw") {
+		if (mine) {
+			if (dragDrew) return (dragDrew = false), 0;
+			const got = v.cards.find((c) => !before.cards.includes(c));
+			const to = handEl.querySelector(`.rm-card[data-card="${got}"]`);
+			noted("draw", e.seat, e.from, "hand", cardDrag.arrive(to, e.from === "pile" ? pre.pile : pre.stock, { delay, flip: e.from === "stock", ms: FLY }));
+			return FLY;
+		}
+		const face = e.from === "pile" ? pre.pileFace : null;
+		noted("draw", e.seat, e.from, "seat", cardDrag.depart(e.from === "pile" ? pre.pile : pre.stock, seatSpot(e.seat), { face, delay, ms: FLY }));
+		return FLY;
+	}
+	if (e.kind === "discard" || e.kind === "declare") {
+		const top = pileEl.querySelector(".rm-face:not(.rm-under)");
+		if (mine && dragThrew === e.card) return (dragThrew = null), 0;
+		const from = mine ? (pre.hand.get(e.card) ?? handEl) : seatSpot(e.seat);
+		noted(e.kind, e.seat, mine ? "hand" : "seat", "pile", top && v.top === e.card && cardDrag.arrive(top, from, { delay, flip: !mine, ms: FLY }));
+		return FLY;
+	}
+	if (e.kind === "deal") {
+		// Round the table from the dealer: a few backs to each of the others, your hand one card after another.
+		const from = seatSpot(e.seat) ?? stockEl;
+		const others = v.seats.map((_, i) => i).filter((i) => i !== v.you && v.status[i] === "in");
+		others.forEach((i, k) => cardDrag.depart(from, seatSpot(i), { delay: delay + 50 * k, ms: 260, size: pre.stock }));
+		const lead = 50 * others.length;
+		const cards = [...handEl.querySelectorAll(".rm-card")];
+		cards.forEach((c, j) => cardDrag.arrive(c, from, { delay: delay + lead + 35 * j, ms: 280, flip: true }));
+		noted("deal", e.seat, "seat", "hands", cards.length || others.length);
+		return lead + 35 * cards.length + 280;
+	}
+	if (e.kind === "reshuffle") {
+		for (let j = 0; j < 3; j++) cardDrag.depart(pre.pile, stockEl, { delay: delay + j * 70, ms: 300 });
+		noted("reshuffle", -1, "pile", "stock", true);
+		return 440;
+	}
+	return 0;
+}
+/** At the end, each hand shown flies in from its player's place, face up as it comes. */
+function showReveal(delay) {
+	if (sheet?.dataset.sheet !== "reveal") return;
+	for (const who of sheet.querySelectorAll(".rm-who[data-seat]")) {
+		const i = Number(who.dataset.seat);
+		const from = i === view.you ? handEl : seatSpot(i);
+		const cards = who.querySelectorAll(".rm-face");
+		[...cards].forEach((c, j) => cardDrag.arrive(c, from, { delay: delay + j * 30, ms: 300, flip: i !== view.you }));
+		noted("reveal", i, "seat", "sheet", cards.length);
+	}
+}
+
 function render() {
 	if (!view) return;
 	sizes();
@@ -937,8 +1038,9 @@ function render() {
 	renderNext();
 }
 
-arcade.on("view", ({ state }) => {
+arcade.on("view", cardDrag.paced(({ state }) => {
 	const before = view;
+	const pre = tableNow();
 	view = state;
 	cols = arcade.seatColors?.(state.seats) ?? [];
 	if (!before || before.match !== state.match || before.deal !== state.deal) {
@@ -968,10 +1070,14 @@ arcade.on("view", ({ state }) => {
 		}
 	} else if (placeDraw && !canDraw() && !state.drawn) placeDraw = null;
 	const fresh = state.log.filter((e) => e.n > shownLog);
+	// Moving only within a game already on the table (a first view, or a new match, just appears).
+	const moving = before && before.match === state.match && before.phase !== "setup" ? fresh : fresh.filter((e) => e.kind === "deal" && before?.match === state.match);
 	if (fresh.length) {
 		said.textContent = tell(fresh.at(-1));
 		shownLog = fresh.at(-1).n;
 	}
+	// The card a discard lands on stays under it while it flies (unless it was just drawn: what lies under that, nobody here knows).
+	if (before && moving.some((e) => e.kind === "discard" || e.kind === "declare")) under = moving.some((e) => e.kind === "draw" && e.from === "pile") ? null : before.top;
 	if (state.phase === "setup") said.textContent = "";
 	// The host moves the table on to the next deal if nobody taps NEXT DEAL.
 	clearTimeout(nextTimer);
@@ -981,8 +1087,21 @@ arcade.on("view", ({ state }) => {
 	renderSetup();
 	renderReveal();
 	render();
-	arcade.idle?.();
-});
+	let t = 0;
+	for (const e of moving) t += show(e, pre, before, t);
+	if (moving.some((e) => e.kind === "deal-end" || (e.kind === "declare" && e.ok))) showReveal(t);
+	clearTimeout(underTimer);
+	if (under != null) {
+		underTimer = setTimeout(() => {
+			under = null;
+			pileEl.querySelector(".rm-under")?.remove();
+		}, t + 40);
+	}
+	dragDrew = false;
+	dragThrew = null;
+	// Shown once its cards are down (the end card waits for it).
+	setTimeout(() => arcade.idle?.(), cardDrag.flying);
+}));
 arcade.on("rejected", (m) => {
 	said.textContent = m.reason;
 });
@@ -990,5 +1109,5 @@ arcade.on("roster", () => view && (renderSetup(), renderReveal(), render()));
 addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
-/** For the tests: the view, whose turn, the card tapped, and where a drawn card is to go. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], groups: [] }), myTurn: myTurn(), picked, placeDraw: placeDraw && { group: placeDraw.group, index: placeDraw.index }, host: amHost(), kept: lastHouse && { ...lastHouse } });
+/** For the tests: the view, whose turn, the card tapped, where a drawn card is to go, and what was set moving. */
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], groups: [] }), motions: motions.map((m) => ({ ...m })), myTurn: myTurn(), picked, placeDraw: placeDraw && { group: placeDraw.group, index: placeDraw.index }, host: amHost(), kept: lastHouse && { ...lastHouse } });
