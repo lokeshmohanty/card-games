@@ -14,7 +14,12 @@ sibling [lokeshmohanty/web-games](https://github.com/lokeshmohanty/web-games).
 | Rummy | [`rummy/`](rummy) | 2–6 | Indian Rummy, 13 cards: two packs and four jokers, a cut card's rank wild, sequences and sets, declare with two sequences (one pure); drops 20/40, a wrong show 80. Pool 101 or one deal. Drag to arrange, draw, discard and declare |
 
 Every game is multiplayer: alone, bots fill the other seats (they bid, play,
-give clues and guess). All of them are SDK v2 **managed** games
+give clues and guess). At the quick table a bot seat can instead be a PERSON
+beside you, on your phone: in 29, Bridge and Rummy (`"sameDevice": "private"`)
+the arcade passes the phone behind a cover, so each person sees only their
+own hand (the bidder's hidden trump stays theirs; a person can declare at
+Bridge and play the dummy, which is face up for everyone as usual); Guess
+What plays them as a one-phone game. All of them are SDK v2 **managed** games
 ([docs/sdk-v2.md](https://github.com/lokeshmohanty/games/blob/main/docs/sdk-v2.md)):
 the rules (`init / apply / view / turn / bot / result / snapshot / restore`)
 run on the host, and each phone sees only its own view — its own hand, the
