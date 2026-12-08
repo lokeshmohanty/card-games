@@ -105,12 +105,12 @@ style.textContent = `
 	.br-slot.s1 { left: var(--pad); top: calc(50% - var(--ch) / 2); }
 	.br-slot.s3 { right: var(--pad); top: calc(50% - var(--ch) / 2); }
 	/* A played card carries its player's colour as its edge. */
-	.br-slot .br-face { width: 100%; height: 100%; animation: br-in 0.22s ease-out; border: 2.5px solid var(--seat, var(--rule)); }
+	/* No pop of its own: a card comes in flying from its player (cardDrag.arrive), and the others already down stay still. */
+	.br-slot .br-face { width: 100%; height: 100%; border: 2.5px solid var(--seat, var(--rule)); }
 	.br-slot.win .br-face { box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--glow); }
 	.br-trick.held .br-slot.win .br-face { animation: br-win 0.45s ease-in-out 3 alternate; }
-	@keyframes br-in { from { transform: scale(1.15); opacity: 0.3; } }
 	@keyframes br-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
-	@media (prefers-reduced-motion: reduce) { .br-slot .br-face, .br-trick.held .br-slot.win .br-face, .br-seat.on::after, .br-dummy.turn::after { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .br-trick.held .br-slot.win .br-face, .br-seat.on::after, .br-dummy.turn::after { animation: none; } }
 	.br-trick.peek .br-slot { filter: saturate(0.7) brightness(0.93); }
 	/* The corners of the table: the contract (top left), SORT and LAST TRICK (bottom). */
 	.br-con { display: flex; align-items: center; gap: 5px; padding: 3px 7px; min-height: 44px; max-width: 100%; box-sizing: border-box; border-radius: 10px;

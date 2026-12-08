@@ -401,6 +401,8 @@
 			{ duration: ms, delay, easing, fill: "backwards" },
 		);
 		if (flip) cover(el, { at: 0.45, ms, delay, easing });
+		// Waiting its turn, it is not shown at all (not sitting where it comes from: that place may still show it).
+		if (delay) el.animate({ visibility: ["hidden", "hidden"] }, { duration: delay });
 		if (delay) setTimeout(() => buzz(4), delay + ms * 0.8);
 		lands(delay + ms);
 		return anim;
@@ -447,6 +449,7 @@
 		const easing = "cubic-bezier(0.3, 0.6, 0.35, 1)";
 		const anim = g.animate(frames, { duration: total, delay, easing: back || hold ? "ease-in-out" : easing, fill: "both" });
 		anim.onfinish = anim.oncancel = () => g.remove();
+		if (delay) g.animate({ visibility: ["hidden", "hidden"] }, { duration: delay });
 		// Under the copy, the back until it turns: face down to face up ("up"), or the other way.
 		if (flip) cover(g, { at: f(ms * 0.5), ms: total, delay, easing: back || hold ? "ease-in-out" : easing, down: flip === "down" });
 		lands(delay + total);

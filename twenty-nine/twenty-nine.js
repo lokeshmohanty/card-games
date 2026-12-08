@@ -94,12 +94,12 @@ style.textContent = `
 	.tn-slot.s1 { left: var(--pad); top: calc(50% - var(--ch) / 2); }
 	.tn-slot.s3 { right: var(--pad); top: calc(50% - var(--ch) / 2); }
 	/* A played card carries its player's colour as its edge. */
-	.tn-slot .tn-face { width: 100%; height: 100%; animation: tn-in 0.22s ease-out; border: 2.5px solid var(--seat, var(--rule)); }
+	/* No pop of its own: a card comes in flying from its player (cardDrag.arrive), and the others already down stay still. */
+	.tn-slot .tn-face { width: 100%; height: 100%; border: 2.5px solid var(--seat, var(--rule)); }
 	.tn-slot.win .tn-face { box-shadow: 0 0 0 3px var(--accent), 0 0 16px var(--glow); }
 	.tn-trick.held .tn-slot.win .tn-face { animation: tn-win 0.45s ease-in-out 3 alternate; }
-	@keyframes tn-in { from { transform: scale(1.15); opacity: 0.3; } }
 	@keyframes tn-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
-	@media (prefers-reduced-motion: reduce) { .tn-slot .tn-face, .tn-trick.held .tn-slot.win .tn-face, .tn-seat.on::after { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .tn-trick.held .tn-slot.win .tn-face, .tn-seat.on::after { animation: none; } }
 	.tn-trick.peek .tn-slot { filter: saturate(0.7) brightness(0.93); }
 	.tn-took { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 0.8rem; color: var(--ink); background: var(--surface);
 		border: 1px solid var(--accent); border-radius: 8px; padding: 3px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; }
