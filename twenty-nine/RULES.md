@@ -11,6 +11,7 @@ The traditional Indian trick-taking game. Four players in two partnerships: seat
 - **The deal.** Everyone gets four cards.
 - **The bidding.** Starting after the dealer, each player bids or passes. A bid is the points your side promises to take, from **16 to 28**, and must beat the last bid. Once you pass you are out of the bidding. When only one bidder is left, they win the bid. If the first three pass, the fourth must bid 16.
 - **The trump.** The bidder picks the trump suit in secret by laying one of their cards aside face down. Only they know it. Then everyone gets four more cards.
+- **The seventh card.** Instead, the bidder may choose **SEVENTH CARD**. After the second four are dealt, the bidder's seventh card (the third of their second four) is laid aside face down without anyone seeing it, the bidder included: its suit is the trump. From there it is the hidden trump as usual: anyone who can't follow may ask for it, the bidder too, and it goes back into the bidder's hand when shown.
 - **The play.** The player after the dealer leads the first trick. Everyone plays one card, going round. **Follow the suit led if you can.** If you can't, play anything.
 - **Asking for the trump.** When you can't follow suit you may tap **SHOW TRUMP** (or the face-down trump card on the table). The trump is shown to everyone, the hidden card goes back into the bidder's hand, and you must play a trump if you have one. Until the trump is shown, trumps count as ordinary cards. The bidder may show it the same way.
 - **Winning a trick.** The highest trump wins it (the trump counts in the trick where it is shown). With no trump in it, the highest card of the suit led wins. The winner leads the next trick.
@@ -30,7 +31,7 @@ Asha bids 18 on J, 9 and A of hearts and the J of spades, and lays the 7 of hear
 
 ## Controls
 - Tap a number to bid it, or **PASS**.
-- As the bidder, tap a card to lay it aside: its suit is the trump.
+- As the bidder, tap a card to lay it aside: its suit is the trump. Or tap **SEVENTH CARD** to leave the trump to your seventh card; it sits face down in your hand until it is shown.
 - Tap a card to play it, or drag it onto the table. Cards you may play are raised and outlined; the others sit lower, and a tap on one says why it can't be played. Drag a card along your hand to put it where you like; **SORT** puts the hand back in order, by suit and then rank.
 - The trump sits at the top left of the table: its suit once you know it, a face-down card while it is hidden. The round **D** marks the dealer.
 - **LAST TRICK** (or a tap on the table) shows the trick before this one; tap again to close it.

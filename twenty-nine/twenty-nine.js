@@ -28,6 +28,11 @@
 // sitting lower, and a tap on such a card says why ("Follow suit: ♠") from
 // this phone's view (the host still decides). SORT and LAST TRICK sit in the
 // table's bottom corners; a tap on the trick also shows the last one.
+//
+// The seventh card (Lokesh, 2026-12-08): the bidder picks the trump by
+// tapping a card to lay aside, or SEVENTH CARD under the hand; then the
+// trump is hidden from the bidder too: the badge shows a face-down card for
+// everyone, and the bidder holds the seventh card face down (-1 in the view).
 
 //
 // The rules (the pair, the hands to win) are asked only before the first
@@ -133,7 +138,7 @@ style.textContent = `
 	.tn-card[aria-disabled="true"] .tn-face { opacity: 0.72; }
 	.tn-card:focus-visible { outline: none; }
 	.tn-card:focus-visible .tn-face { outline: 3px solid var(--accent); outline-offset: 2px; }
-	.tn-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
+	.tn-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background-color: var(--surface); color: var(--suit);
 		box-shadow: 0 1px 3px var(--scrim); overflow: hidden; }
 	/* Indices in two corners: rank and suit top left, and turned round bottom right. */
 	.tn-face .ix { position: absolute; left: 4px; top: 3px; display: flex; flex-direction: column; align-items: center; line-height: 1; font: 700 15px var(--font-display); color: var(--suit); }
@@ -302,7 +307,7 @@ function tell(e) {
 	if (e.kind === "bid") return `${who} bid ${e.bid}.`;
 	if (e.kind === "pass") return `${who} passed.`;
 	if (e.kind === "won") return `${who} won the bid at ${e.bid}.`;
-	if (e.kind === "trump") return `${who} laid the trump aside.`;
+	if (e.kind === "trump") return e.seventh ? `${who} chose the seventh card.` : `${who} laid the trump aside.`;
 	if (e.kind === "reveal") return e.by === e.seat ? `${who} showed the trump: ${TN.SUIT_NAMES[e.suit]}.` : `${who} asked: the trump is ${TN.SUIT_NAMES[e.suit]}.`;
 	if (e.kind === "pair") return `${who} showed the pair: the bid is now ${e.to}.`;
 	if (e.kind === "play") return `${who} played ${TN.rankOf(e.card)} of ${TN.SUIT_NAMES[TN.suitOf(e.card)]}.`;
@@ -323,7 +328,7 @@ function renderStatus() {
 		sub = v.high ? `Highest: ${v.high} by ${nameOf(v.highBy)}` : "Bids from 16 to 28";
 	} else if (v.phase === "trump") {
 		main = myTurn() ? "PICK THE TRUMP" : `${nameOf(v.bidder)} picks the trump`;
-		sub = myTurn() ? "Tap a card to lay it aside: its suit is trump" : "It stays hidden until someone asks";
+		sub = myTurn() ? "Tap a card to lay it aside, or take the SEVENTH CARD" : "It stays hidden until someone asks";
 	} else if (v.phase === "play") {
 		if (myTurn()) main = v.mustTrump === v.you ? "PLAY A TRUMP" : "YOUR TURN";
 		else main = `${nameOf(v.turn)} to play`;
@@ -461,7 +466,7 @@ function trumpBadge() {
 		const back = el("span", "back cd-back");
 		back.append(el("b", "", "?"));
 		b.append(back, document.createTextNode(ask ? "SHOW" : "TRUMP"));
-		b.title = ask ? "Show the trump" : "The trump is hidden";
+		b.title = ask ? "Show the trump" : v.seventh && !v.revealed ? "The trump is hidden: the seventh card, unseen by all" : "The trump is hidden";
 	}
 	if (ask) {
 		b.type = "button";
@@ -531,6 +536,7 @@ function whyNot(id) {
 	if (!playing() || v.you < 0) return null;
 	if (!myTurn()) return v.phase === "bid" ? `The bidding first: ${nameOf(v.turn)} to bid` : v.phase === "trump" ? `${nameOf(v.bidder)} is picking the trump` : `Not your turn: ${nameOf(v.turn)} to play`;
 	if (v.phase === "bid") return "Bid or pass first: the cards play after the bidding";
+	if (id === -1) return "The seventh card comes back when the trump is shown";
 	if (id === v.aside) return "The laid-aside trump comes back when the trump is shown";
 	if (v.mustTrump === v.you && v.trump) return `You asked for the trump: play a ${TN.SUIT_MARKS[v.trump]}`;
 	const led = v.trick.length ? TN.suitOf(v.trick[0].card) : null;
@@ -580,6 +586,16 @@ function renderBar() {
 		}
 		return;
 	}
+	if (v.phase === "trump" && myTurn()) {
+		// The seventh card: the trump laid aside unseen after the second four.
+		const b = el("button", "tn-btn go", "SEVENTH CARD");
+		b.type = "button";
+		b.dataset.seventh = "1";
+		b.setAttribute("aria-label", "Seventh card: the trump is your seventh card, laid aside unseen");
+		b.addEventListener("click", () => arcade.act({ seventh: true }));
+		bar.append(b);
+		return;
+	}
 	if (v.phase === "play" && myTurn()) {
 		if (v.canReveal) {
 			const b = el("button", "tn-btn go", "SHOW TRUMP");
@@ -621,6 +637,8 @@ function renderHand() {
 	const bySuit = (a, b) => SUIT_ORDER[TN.suitOf(a)] - SUIT_ORDER[TN.suitOf(b)] || TN.order(a) - TN.order(b);
 	let ids = cardDrag.keepOrder(handOrder, [...v.cards], bySuit);
 	if (v.aside != null && v.aside >= 0) ids.push(v.aside);
+	// The seventh card: in the bidder's hand face down (-1), unseen even by them.
+	if (v.aside === -1 && v.seventh && v.you >= 0 && v.you === v.bidder) ids.push(-1);
 	if (v.phase === "setup") ids = [];
 	const picking = v.phase === "trump" && myTurn();
 	const legal = new Set(picking ? v.cards : v.legal);
@@ -645,6 +663,7 @@ function renderHand() {
 			const step = row.length > 1 ? Math.max(STEP, Math.min(cw + GAP, (W - cw) / (row.length - 1))) : cw;
 			row.forEach((id, k) => {
 				const laid = id === v.aside;
+				const unseen = id === -1;
 				const b = el("button", `tn-card${legal.has(id) ? " ok" : ""}`);
 				b.type = "button";
 				b.dataset.card = String(id);
@@ -652,8 +671,8 @@ function renderHand() {
 				if (k < row.length - 1 && step > cw) b.style.marginRight = `${step - cw}px`;
 				// Not disabled: an unplayable card can still be picked up and moved.
 				b.setAttribute("aria-disabled", String(!legal.has(id)));
-				b.setAttribute("aria-label", `${TN.rankOf(id)} of ${TN.SUIT_NAMES[TN.suitOf(id)]}${laid ? " (laid aside: the trump)" : ""}`);
-				const f = face(id);
+				b.setAttribute("aria-label", unseen ? "The seventh card, face down: the trump" : `${TN.rankOf(id)} of ${TN.SUIT_NAMES[TN.suitOf(id)]}${laid ? " (laid aside: the trump)" : ""}`);
+				const f = unseen ? el("div", "tn-face cd-back") : face(id);
 				if (laid) f.classList.add("laid");
 				b.append(f);
 				b.addEventListener("click", () => (legal.has(id) ? arcade.act(picking ? { trump: id } : { play: id }) : explain(id)));

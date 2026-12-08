@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-twenty-nine.mjs — 29's pack, bidding, hidden trump, tricks, pair rule,
+ * test-twenty-nine.mjs — 29's pack, bidding, hidden trump, the seventh card, tricks, pair rule,
  * scoring, the bots, the deal going round and a handover mid-hand.
  *
  *   node twenty-nine/test-twenty-nine.mjs
@@ -171,6 +171,89 @@ console.log("\nthe bidder's last card is the one laid aside");
 	check("playing it shows the trump, and it counts in that trick", w.revealed && w.history[0]?.trump === "hearts" && w.tricks[1] === 1);
 }
 
+console.log("\nthe seventh card");
+{
+	/** At the trump pick: `bidder` won at 18 holding `four`; the second four come off the stock's end. */
+	const picking = (bidder, four, stock) =>
+		table((s) => {
+			const used = new Set([...four, ...stock].map(C));
+			const rest = Array.from({ length: 32 }, (_, i) => i).filter((c) => !used.has(c));
+			s.hands = [0, 1, 2, 3].map((i) => (i === bidder ? four.map(C) : rest.splice(0, 4)));
+			s.stock = stock.map(C);
+			s.phase = "trump";
+			s.bidder = bidder;
+			s.bid = 18;
+			s.turn = bidder;
+		});
+	// Dealer 3: the second four go round from seat 0, one card each, popped from
+	// the stock's end; seat 2's are the 3rd, 7th, 11th and 15th from the end.
+	const stock = ["7s", "8s", "Qs", "Ks", "10s", "As", "9s", "Js", "7d", "8d", "Qd", "Kd", "10d", "Ad", "9d", "Jd"];
+	const four = ["Jh", "9h", "Ah", "10h"];
+	const seventh = C(stock[16 - 11]); // the 3rd of seat 2's second four: A♠
+	const g = picking(2, four, stock);
+	check("only the bidder may choose it", g.apply({ action: { seventh: true }, by: "p0" }) === "the bidder is picking the trump");
+	check("the bidder chooses the seventh card", g.apply({ action: { seventh: true }, by: "p2" }) == null && v(g).phase === "play");
+	const s = g.snapshot().s;
+	check("the seventh card is laid aside: the 3rd of the bidder's second four", s.aside === seventh && s.trump === "spades" && !s.hands[2].includes(seventh) && s.hands.every((h, i) => h.length === (i === 2 ? 7 : 8)));
+	let me = v(g, "p2");
+	check("…unseen by the bidder: no trump, no card, a face-down -1", me.trump === null && me.aside === -1 && me.seventh === true && !me.cards.includes(seventh) && !me.legal.includes(seventh));
+	check("…and by everyone else", [0, 1, 3].every((i) => v(g, `p${i}`).trump === null && v(g, `p${i}`).aside === -1));
+	check("the log says the seventh card was chosen", v(g).log.at(-1).kind === "trump" && v(g).log.at(-1).seventh === true);
+
+	const n = picking(2, four, stock);
+	check("the normal pick still works", n.apply({ action: { trump: C("10h") }, by: "p2" }) == null && n.snapshot().s.aside === C("10h") && v(n, "p2").trump === "hearts" && v(n, "p2").aside === C("10h") && v(n, "p2").seventh === false);
+
+	// In play: seat 1 bid on the seventh card, the 9 of hearts; nobody knows it.
+	const seventhIn = (hands, o) => table((st) => {
+		inPlay(st, hands, { bid: 16, trump: "hearts", aside: "9h", turn: 0, ...o });
+		st.seventh = true;
+	});
+	const u = seventhIn([["Kd", "7c"], ["7d", "8c"], ["Jh", "Ac"], ["9d", "Qc"]], { bidder: 1 });
+	u.apply({ action: { play: C("Kd") }, by: "p0" });
+	u.apply({ action: { play: C("7d") }, by: "p1" });
+	u.apply({ action: { play: C("Jh") }, by: "p2" });
+	u.apply({ action: { play: C("9d") }, by: "p3" });
+	check("a trump before the seventh card is shown does not count", v(u).lastTrick.winner === 3 && v(u, "p1").trump === null);
+	const w = seventhIn([["Kd", "7c"], ["7d", "8c"], ["Ac", "Jh"], ["9d", "Qc"]], { bidder: 1 });
+	w.apply({ action: { play: C("Kd") }, by: "p0" });
+	w.apply({ action: { play: C("7d") }, by: "p1" });
+	w.apply({ action: { reveal: true }, by: "p2" });
+	me = v(w, "p1");
+	check("SHOW TRUMP: shown to all, and back in the bidder's hand", me.revealed && me.trump === "hearts" && me.cards.includes(C("9h")) && me.aside === null && v(w, "p2").trump === "hearts");
+	check("…and the asker who holds one must play a trump", v(w, "p2").mustTrump === 2 && JSON.stringify(v(w, "p2").legal) === JSON.stringify([C("Jh")]));
+	const b = seventhIn([["Kd", "7c"], ["Qc", "8c"], ["7d", "Ac"], ["9d", "Qd"]], { bidder: 1 });
+	b.apply({ action: { play: C("Kd") }, by: "p0" });
+	check("the bidder who can't follow may ask for it too", v(b, "p1").canReveal && b.apply({ action: { reveal: true }, by: "p1" }) == null && v(b, "p1").cards.includes(C("9h")) && v(b, "p1").mustTrump === 1);
+
+	// The bidder's last card is the seventh card: played unseen (-1), it shows the trump.
+	const e = table((st) => {
+		inPlay(st, [["Ks"], ["7s"], ["8s"], []], { bidder: 3, bid: 16, trump: "hearts", aside: "9h", turn: 0 });
+		st.seventh = true;
+		st.trickNo = 7;
+	});
+	e.apply({ action: { play: C("Ks") }, by: "p0" });
+	e.apply({ action: { play: C("7s") }, by: "p1" });
+	e.apply({ action: { play: C("8s") }, by: "p2" });
+	check("the bidder's last card is the seventh card, unseen: -1", JSON.stringify(v(e, "p3").legal) === JSON.stringify([-1]) && v(e, "p3").trump === null);
+	check("playing it shows the trump, and it counts in that trick", e.apply({ action: { play: -1 }, by: "p3" }) == null && v(e).revealed && v(e).history[0]?.trump === "hearts" && v(e).tricks[1] === 1);
+
+	// The bots: a flat four takes the seventh card; a long strong suit lays a card aside.
+	check("a bot with no clear suit chooses the seventh card", JSON.stringify(picking(2, ["Jh", "9s", "Ad", "Kc"], stock).bot({ seat: "p2" })) === JSON.stringify({ seventh: true }));
+	check("…as with two small cards of one suit", picking(2, ["7h", "8h", "Ad", "Kc"], stock).bot({ seat: "p2" })?.seventh === true);
+	check("a bot with a strong suit lays a card aside", Number.isInteger(picking(2, four, stock).bot({ seat: "p2" })?.trump));
+	// A 1-point trick: a bidder who knows it holds a trump asks; on the seventh card it can't know.
+	const knows = (sev) =>
+		table((st) => {
+			inPlay(st, [["Kd", "7c"], ["7d", "8c"], ["Ad", "Ac"], ["Kh", "Qc"]], { bidder: 3, bid: 16, trump: "hearts", aside: "9h", turn: 3 });
+			st.trick = [{ seat: 0, card: C("Kd") }, { seat: 1, card: C("7d") }, { seat: 2, card: C("Ad") }];
+			st.hands[0] = [C("7c")];
+			st.hands[1] = [C("8c")];
+			st.hands[2] = [C("Ac")];
+			st.seventh = sev;
+		}).bot({ seat: "p3" });
+	check("a bidder bot on the seventh card does not play as if it knew the trump", knows(false)?.reveal === true && knows(true)?.reveal !== true);
+}
+
 console.log("\nthe pair");
 {
 	const hands = [["Kh", "Qh", "7c"], ["8h", "8c"], ["7h", "9c"], ["Jh", "Jc"]];
@@ -278,6 +361,7 @@ console.log("\nthe bots bid and play sensibly, and finish games");
 	let made = 0;
 	let hands = 0;
 	let reveals = 0;
+	let sevenths = 0;
 	const games = 40;
 	for (let seed = 1; seed <= games; seed++) {
 		const g = game();
@@ -294,6 +378,7 @@ console.log("\nthe bots bid and play sensibly, and finish games");
 			const [who] = g.turn();
 			const a = g.bot({ seat: who });
 			if (a?.reveal) reveals++;
+			if (a?.seventh) sevenths++;
 			if (g.apply({ action: a, by: who }) != null) refused++;
 		}
 		if (g.result()) {
@@ -307,6 +392,7 @@ console.log("\nthe bots bid and play sensibly, and finish games");
 	check(`bids average between 16 and 22 (${(bids / finished).toFixed(1)})`, bids / finished >= 16 && bids / finished <= 22);
 	check(`bidders make their bid at least 40% of the time (${made}/${hands})`, made / hands >= 0.4);
 	check(`the trump gets asked for (${reveals} times)`, reveals > 0);
+	check(`bots choose the seventh card sometimes (${sevenths} times)`, sevenths > 0);
 	// A strong four bids; a weak one passes.
 	const strong = table((s) => {
 		s.hands[0] = ["Jh", "9h", "Ah", "Js"].map(C);
