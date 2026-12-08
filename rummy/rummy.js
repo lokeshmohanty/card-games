@@ -343,6 +343,7 @@ const NEXT_MS = 15000;
 let edge = null; // the card just discarded and by whom: { card, seat, until }
 const EDGE_MS = 1600;
 let under = null; // the pile's card under one flying onto it
+let underTimer = 0;
 let dragDrew = false; // this phone's draw was dragged into the hand (it flew there already)
 let dragThrew = null; // the card this phone dragged onto the pile or FINISH (it flew there already)
 
@@ -1075,8 +1076,8 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 		said.textContent = tell(fresh.at(-1));
 		shownLog = fresh.at(-1).n;
 	}
-	// The card a discard lands on stays under it while it flies.
-	if (before && moving.some((e) => e.kind === "discard" || e.kind === "declare")) under = before.top;
+	// The card a discard lands on stays under it while it flies (unless it was just drawn: what lies under that, nobody here knows).
+	if (before && moving.some((e) => e.kind === "discard" || e.kind === "declare")) under = moving.some((e) => e.kind === "draw" && e.from === "pile") ? null : before.top;
 	if (state.phase === "setup") said.textContent = "";
 	// The host moves the table on to the next deal if nobody taps NEXT DEAL.
 	clearTimeout(nextTimer);
@@ -1089,8 +1090,9 @@ arcade.on("view", cardDrag.paced(({ state }) => {
 	let t = 0;
 	for (const e of moving) t += show(e, pre, before, t);
 	if (moving.some((e) => e.kind === "deal-end" || (e.kind === "declare" && e.ok))) showReveal(t);
+	clearTimeout(underTimer);
 	if (under != null) {
-		setTimeout(() => {
+		underTimer = setTimeout(() => {
 			under = null;
 			pileEl.querySelector(".rm-under")?.remove();
 		}, t + 40);
