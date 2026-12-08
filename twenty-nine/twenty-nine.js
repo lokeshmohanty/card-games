@@ -70,9 +70,11 @@ style.textContent = `
 	.tn-seat .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6.5em; }
 	.tn-seat .nm svg { width: 16px; height: 16px; flex: none; }
 	.tn-seat .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-	.tn-seat .tag { font-family: var(--font-mono); font-size: 0.75rem; padding: 0 4px; border-radius: 4px; border: 1px solid var(--rule); color: var(--ink-2); }
-	.tn-seat .tag.bid { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 0 6px; }
-	.tn-seat .tag.n { display: inline-flex; align-items: center; gap: 3px; }
+	/* A number in a box has room round it (Lokesh, 2026-12-08: "increase the padding for the numbers and the box around it"): centred, never squeezed. */
+	.tn-seat .tag { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; box-sizing: border-box; font-family: var(--font-mono); font-size: 0.75rem;
+		line-height: 1.2; padding: 3px 7px; border-radius: 5px; border: 1px solid var(--rule); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+	.tn-seat .tag.bid { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+	.tn-seat .tag.n { gap: 4px; }
 	.tn-mini.cd-back { display: inline-block; width: 10px; height: 14px; border-width: 1px; border-radius: 2px; box-shadow: none; box-sizing: border-box; flex: none; }
 	/* Whose turn: a ring round the seat, breathing out (still under reduced motion). */
 	.tn-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent), 0 0 14px var(--glow); padding: 3px 5px; }
@@ -98,9 +100,9 @@ style.textContent = `
 	@keyframes tn-in { from { transform: scale(1.15); opacity: 0.3; } }
 	@keyframes tn-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
 	@media (prefers-reduced-motion: reduce) { .tn-slot .tn-face, .tn-trick.held .tn-slot.win .tn-face, .tn-seat.on::after { animation: none; } }
-	.tn-trick.peek .tn-slot { opacity: 0.85; }
+	.tn-trick.peek .tn-slot { filter: saturate(0.7) brightness(0.93); }
 	.tn-took { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 0.8rem; color: var(--ink); background: var(--surface);
-		border: 1px solid var(--accent); border-radius: 8px; padding: 2px 6px; white-space: nowrap; z-index: 2; }
+		border: 1px solid var(--accent); border-radius: 8px; padding: 3px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; }
 	.tn-aside { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--ink-2); }
 	.tn-aside .mini.cd-back { width: 14px; height: 20px; border-width: 1px; border-radius: 3px; box-shadow: none; box-sizing: border-box; }
 	/* The corners of the table: the trump (top left), SORT and LAST TRICK (bottom). */
@@ -135,7 +137,8 @@ style.textContent = `
 	.tn-card .tn-face { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); transition: transform 0.12s; }
 	.tn-card.ok .tn-face { transform: translateY(-7px); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
 	.tn-card[aria-disabled="true"] { cursor: grab; }
-	.tn-card[aria-disabled="true"] .tn-face { opacity: 0.72; }
+	/* A card that does not play now is dimmed, never see-through (Lokesh, 2026-12-08: "cards should be opaque"). */
+	.tn-card[aria-disabled="true"] .tn-face { filter: saturate(0.5) brightness(0.88); }
 	.tn-card:focus-visible { outline: none; }
 	.tn-card:focus-visible .tn-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.tn-face { position: relative; box-sizing: border-box; border-radius: 8px; border: 1.5px solid var(--rule); background-color: var(--surface); color: var(--suit);
@@ -414,6 +417,7 @@ function renderTable() {
 	for (const p of showing.cards) {
 		const slot = el("div", `tn-slot s${place(p.seat)}${showing.winner === p.seat ? " win" : ""}`);
 		slot.dataset.seat = String(p.seat);
+		slot.dataset.card = String(p.card);
 		slot.style.setProperty("--seat", seatVar(p.seat));
 		slot.append(face(p.card));
 		trickEl.append(slot);
@@ -441,7 +445,12 @@ function renderTable() {
 		trickEl.setAttribute("aria-label", "The trick");
 	}
 	tableEl.replaceChildren(trumpBadge(), seatBox(at[2]), blank(), seatBox(at[1]), trickEl, seatBox(at[3]), sortTool(), seatBox(at[0]), peekTool());
-	for (const [slot, seat] of arriving) cardDrag.arrive(slot, seat === me() ? handEl : seatEl(seat));
+	// Yours from where it was in your hand; another's face down from their seat, turned face up on the way.
+	for (const [slot, seat] of arriving) {
+		const mine = seat === me();
+		const card = Number(slot.dataset.card);
+		noted("play", seat, mine ? "hand" : "seat", "trick", cardDrag.arrive(slot, mine ? (handWas.get(card) ?? handEl) : handSpot(seat), { flip: !mine, ms: 360 }));
+	}
 }
 /** The trump, top left: its suit once this phone knows it; a face-down card until then, which asks for it when that is allowed. */
 function trumpBadge() {
@@ -557,6 +566,62 @@ function explain(id) {
 }
 /** A seat's box on the table, for a card to fly from or to. */
 const seatEl = (i) => tableEl.querySelector(`.tn-seat[data-seat="${i}"]`);
+/** A card on the table's size (the trick's). */
+const cardSize = () => {
+	const w = parseFloat(stage.style.getPropertyValue("--cw")) || 50;
+	return { width: w, height: w * 1.42 };
+};
+/** Where seat `i` holds its cards: the little back by its count (yours: your hand). */
+const handSpot = (i) => (i === me() ? handEl : (seatEl(i)?.querySelector(".tag.n .tn-mini") ?? seatEl(i)));
+// Where each of your cards stood before this view, for one played by a tap to fly from.
+let handWas = new Map();
+// For the tests: what was set moving, newest last ({ kind, seat, from, to, ran }).
+const motions = [];
+function noted(kind, seat, from, to, ran) {
+	motions.push({ kind, seat, from, to, ran: !!ran });
+	if (motions.length > 60) motions.shift();
+}
+/**
+ * The trump's moves, seen by everyone (Lokesh, 2026-12-08: "show the
+ * animation of the other placing, picking cards"): the bidder's card laid
+ * aside (or the seventh card) flies face down from their seat onto the trump
+ * badge; when the trump is shown the badge turns over, and the card laid
+ * aside goes back to the bidder's hand (when it was asked for, not played);
+ * a pair shown rises from its player's hand, the K and Q of trump face up
+ * for a moment, and goes back.
+ */
+function showTrump(e, next, delay) {
+	const v = view;
+	const badge = tableEl.querySelector(".tn-trump");
+	if (e.kind === "trump") {
+		if (e.seat === v.you || !badge) return 0;
+		const back = badge.querySelector(".back") ?? badge;
+		noted("aside", e.seat, "seat", "trump", cardDrag.arrive(back, handSpot(e.seat), { delay, ms: 380 }));
+		return 380;
+	}
+	if (e.kind === "reveal") {
+		if (!badge) return 0;
+		noted("reveal", e.by, "trump", "trump", cardDrag.arrive(badge.querySelector(".face") ?? badge, badge, { delay, flip: true, ms: 420 }));
+		// Asked for (not played): the card laid aside goes back to the bidder's hand.
+		const played = next?.kind === "play" && next.seat === e.seat;
+		if (played || e.by === v.you) return 420;
+		noted("return", e.by, "trump", "seat", cardDrag.depart(badge, handSpot(e.by), { delay: delay + 420, ms: 360, size: cardSize() }));
+		return 780;
+	}
+	if (e.kind === "pair" && v.trump) {
+		const ids = [TN.cardOf(v.trump, "K"), TN.cardOf(v.trump, "Q")];
+		const { width: w } = cardSize();
+		const t = trickEl.getBoundingClientRect();
+		ids.forEach((id, k) => {
+			const at = { left: t.left + t.width / 2 - w * (k ? 0.15 : 0.85), top: t.top + t.height / 2 - w * 0.71, width: w, height: w * 1.42 };
+			const mine = e.seat === v.you;
+			const from = mine ? (handEl.querySelector(`.tn-card[data-card="${id}"]`) ?? handEl) : handSpot(e.seat);
+			noted("pair", e.seat, mine ? "hand" : "seat", "table", cardDrag.depart(from, at, { face: face(id), delay: delay + k * 90, ms: 340, hold: 900, back: true, flip: mine ? false : "up", size: cardSize() }));
+		});
+		return 0; // over the table, while play goes on
+	}
+	return 0;
+}
 // The trick's cards already shown (so only a new one flies in), and the one
 // this phone just dropped there by hand.
 const onTable = new Set();
@@ -823,8 +888,9 @@ function render() {
 }
 const dealt = new Set(); // cards already dealt in, per hand
 
-arcade.on("view", ({ state }) => {
+arcade.on("view", cardDrag.paced(({ state }) => {
 	const before = view;
+	handWas = new Map([...handEl.querySelectorAll(".tn-card")].map((c) => [Number(c.dataset.card), c.getBoundingClientRect()]));
 	view = state;
 	seatCols = arcade.seatColors?.(state.seats ?? []) ?? [];
 	// A new deal: by suit, and dealt (the cards fly from the dealer's seat).
@@ -871,8 +937,13 @@ arcade.on("view", ({ state }) => {
 	if (["bid", "trump", "play"].includes(state.phase) && amHost()) keepHouse(state.house);
 	renderSetup();
 	render();
-	if (!holdTrick) arcade.idle?.();
-});
+	// The trump's moves (a first view, or a new match, just appears).
+	if (before && before.match === state.match) {
+		let t = 0;
+		fresh.forEach((e, k) => (t += showTrump(e, fresh[k + 1], t)));
+	}
+	if (!holdTrick) setTimeout(() => arcade.idle?.(), cardDrag.flying);
+}));
 arcade.on("rejected", (m) => {
 	said.textContent = m.reason;
 });
@@ -880,5 +951,5 @@ arcade.on("roster", () => view && (renderSetup(), render()));
 addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
-/** For the tests: the view, whether it is this phone's turn, and the trick held on the table. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), myTurn: myTurn(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse } });
+/** For the tests: the view, whether it is this phone's turn, the trick held on the table, and what was set moving. */
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), motions: motions.map((m) => ({ ...m })), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), myTurn: myTurn(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse } });

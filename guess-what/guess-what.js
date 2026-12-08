@@ -47,12 +47,12 @@ style.textContent = `
 	.gw-clock.low .bar i { background: var(--danger); }
 	.gw-clock b { font: 700 1rem var(--font-mono); color: var(--ink); min-width: 3ch; text-align: right; }
 	.gw-scores { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; max-width: 640px; }
-	.gw-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rule);
+	.gw-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule);
 		background: var(--surface); font-size: 0.8rem; color: var(--ink); white-space: nowrap; }
 	.gw-chip svg { width: 16px; height: 16px; flex: none; }
 	.gw-chip .nm { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
-	.gw-chip b { font-family: var(--font-mono); }
-	.gw-chip.on { border: 2px solid var(--accent); padding: 1px 7px; }
+	.gw-chip b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; min-width: 1.4ch; text-align: center; }
+	.gw-chip.on { border: 2px solid var(--accent); padding: 2px 9px; }
 	.gw-chip.on::after { content: "guessing"; font-size: 0.75rem; color: var(--accent); }
 	.gw-main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 	.gw-pic { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 24px; border-radius: 18px; border: 2px solid var(--accent);
@@ -68,7 +68,8 @@ style.textContent = `
 		font-size: var(--tile); padding: 0; position: relative; color: var(--ink); }
 	.gw-tile:not(:disabled):hover, .gw-tile:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 12px var(--glow); }
 	.gw-tile:disabled { cursor: default; }
-	.gw-tile.x { opacity: 0.35; }
+	/* Struck out: a tint over the picture (the tile itself stays opaque, like a card: Lokesh, 2026-12-08). */
+	.gw-tile.x::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in oklch, var(--surface) 62%, transparent); }
 	.gw-tile.named { font: 600 0.85rem var(--font-body); padding: 4px; overflow-wrap: anywhere; }
 	.gw-strip span.named { font: 600 12px var(--font-body); color: var(--ink); }
 	.gw-pic .nm.big { font-size: 1.6rem; padding: 24px 8px; }
@@ -323,11 +324,36 @@ function refreshLive() {
 	if (box) fillClues(box);
 	main.querySelectorAll(".gw-tile").forEach((t, k) => {
 		const out = view.struck.includes(k);
+		if (out && !t.classList.contains("x")) turnOver(t);
 		t.classList.toggle("x", out);
 		if (out) t.disabled = true;
 	});
-	main.querySelectorAll(".gw-strip.live span").forEach((s, k) => s.classList.toggle("x", view.struck.includes(k)));
+	main.querySelectorAll(".gw-strip.live span").forEach((s, k) => {
+		const out = view.struck.includes(k);
+		if (out && !s.classList.contains("x")) turnOver(s);
+		s.classList.toggle("x", out);
+	});
 }
+/**
+ * A picture the guesser picked wrong turns over as it is struck out, on
+ * every phone (Lokesh, 2026-12-08: other players' moves seen happening): the
+ * clue-givers watch the guesser's pick land. Varied a little each time;
+ * nothing moves under reduced motion.
+ */
+function turnOver(node) {
+	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+	const tilt = (Math.random() - 0.5) * 10;
+	node.animate(
+		[
+			{ transform: "perspective(500px) rotateY(0deg) scale(1)" },
+			{ transform: `perspective(500px) rotateY(90deg) rotate(${tilt}deg) scale(1.12)`, offset: 0.45 },
+			{ transform: "perspective(500px) rotateY(0deg) scale(1)" },
+		],
+		{ duration: 420, easing: "ease-in-out" },
+	);
+	struckShown++;
+}
+let struckShown = 0; // for the tests: pictures seen turning over as they were struck
 function picture(p, size) {
 	const box = el("div", "gw-pic");
 	box.style.setProperty("--pic", `${size}px`);
@@ -684,4 +710,4 @@ addEventListener("resize", () => {
 });
 
 /** For the tests: the view, and whether this phone is guessing. */
-arcade.debug = () => ({ ...(view ?? { seats: [], players: [], choices: [], clues: [] }), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), iGuess: iGuess(), host: amHost(), kept: lastOpts && { ...lastOpts }, rebuilds: rebuilds.length, lastBuilt: rebuilds.slice(-3) });
+arcade.debug = () => ({ ...(view ?? { seats: [], players: [], choices: [], clues: [] }), colors: (view?.seats ?? []).map((_, i) => seatIdx(i)), iGuess: iGuess(), host: amHost(), kept: lastOpts && { ...lastOpts }, struckShown, rebuilds: rebuilds.length, lastBuilt: rebuilds.slice(-3) });

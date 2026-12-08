@@ -804,5 +804,17 @@ console.log("\nwho deals goes round");
 	check("without `first` (an older shell): the next seat deals first each PLAY AGAIN", v(old).dealer === (d0 + 1) % 4);
 }
 
+console.log("\nthe page: cards are opaque at rest");
+{
+	// Lokesh, 2026-12-08: "cards are transparent in bridge, cards should be
+	// opaque". No rule in the page's style dims a card, a face, a trick's slot
+	// or a picture tile with opacity (one that fades in a motion's keyframes may).
+	const src = readFileSync(new URL("./bridge.js", import.meta.url), "utf8");
+	const at = src.indexOf("style.textContent = `");
+	const css = src.slice(at, src.indexOf("`;", at)).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");
+	const see = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel, body]) => /face|card|slot|tile/.test(sel) && /(^|[;\s{])opacity\s*:\s*(?!1\b)/.test(body)).map(([, sel]) => sel.trim());
+	check("no card is see-through at rest (dimmed by a filter or a tint instead)", css.length > 1000 && !see.length, see.join(" | "));
+}
+
 console.log(failures ? `\n${failures} failing` : "\nall passing");
 process.exit(failures ? 1 : 0);

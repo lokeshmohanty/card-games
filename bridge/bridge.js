@@ -69,7 +69,7 @@ style.textContent = `
 	.br-status small { display: block; font-family: var(--font-body); font-size: 0.8rem; color: var(--ink-2); text-shadow: none; }
 	.br-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 0.8rem; color: var(--ink-2); max-width: 640px; flex: none; }
 	.br-board b { color: var(--ink); font-family: var(--font-mono); }
-	.br-board .vul { display: inline-block; margin-left: 3px; padding: 0 5px; border-radius: 999px; background: var(--accent-2); color: var(--on-accent-2); font: 700 0.75rem/1.35 var(--font-mono); }
+	.br-board .vul { display: inline-block; margin-left: 3px; padding: 2px 7px; border-radius: 999px; background: var(--accent-2); color: var(--on-accent-2); font: 700 0.75rem/1.35 var(--font-mono); }
 	.br-mid { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
 	.br-table { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; gap: 4px; width: 100%; max-width: 520px; }
 	.br-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 10px; border: 1px solid var(--rule);
@@ -78,11 +78,13 @@ style.textContent = `
 	.br-seat .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6.5em; }
 	.br-seat .nm svg { width: 16px; height: 16px; flex: none; }
 	.br-seat .tags { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
-	.br-tag { font-family: var(--font-mono); font-size: 0.75rem; padding: 0 4px; border-radius: 4px; border: 1px solid var(--rule); color: var(--ink-2); line-height: 1.35; }
+	/* A number in a box has room round it (Lokesh, 2026-12-08: "increase the padding for the numbers and the box around it"): centred, never squeezed. */
+	.br-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; box-sizing: border-box; font-family: var(--font-mono); font-size: 0.75rem;
+		padding: 3px 7px; border-radius: 5px; border: 1px solid var(--rule); color: var(--ink-2); line-height: 1.2; font-variant-numeric: tabular-nums; }
 	.br-tag.vul { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; }
 	.br-tag.role { border-color: var(--accent); color: var(--ink); border-radius: 999px; font-weight: 700; }
-	.br-tag.contract { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 0 6px; }
-	.br-tag.n { display: inline-flex; align-items: center; gap: 3px; }
+	.br-tag.contract { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent-2); font-weight: 700; border-radius: 999px; padding: 3px 9px; }
+	.br-tag.n { gap: 4px; }
 	.br-mini.cd-back { display: inline-block; width: 10px; height: 14px; border-width: 1px; border-radius: 2px; box-shadow: none; box-sizing: border-box; flex: none; }
 	/* Whose turn: a ring round the seat, breathing out (still under reduced motion). */
 	.br-seat.on { border: 2px solid var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent), 0 0 14px var(--glow); padding: 2px 5px; }
@@ -109,7 +111,7 @@ style.textContent = `
 	@keyframes br-in { from { transform: scale(1.15); opacity: 0.3; } }
 	@keyframes br-win { from { box-shadow: 0 0 0 2px var(--accent), 0 0 6px var(--glow); transform: none; } to { box-shadow: 0 0 0 4px var(--accent), 0 0 26px 6px var(--glow); transform: scale(1.07); } }
 	@media (prefers-reduced-motion: reduce) { .br-slot .br-face, .br-trick.held .br-slot.win .br-face, .br-seat.on::after, .br-dummy.turn::after { animation: none; } }
-	.br-trick.peek .br-slot { opacity: 0.85; }
+	.br-trick.peek .br-slot { filter: saturate(0.7) brightness(0.93); }
 	/* The corners of the table: the contract (top left), SORT and LAST TRICK (bottom). */
 	.br-con { display: flex; align-items: center; gap: 5px; padding: 3px 7px; min-height: 44px; max-width: 100%; box-sizing: border-box; border-radius: 10px;
 		border: 1px solid var(--accent-2); background: var(--surface); color: var(--ink-2); font: 700 0.75rem/1.1 var(--font-display); }
@@ -119,7 +121,7 @@ style.textContent = `
 		color: var(--ink); font: 700 0.75rem/1.15 var(--font-display); cursor: pointer; box-sizing: border-box; }
 	.br-tool[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 	.br-took { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 0.8rem; color: var(--ink); background: var(--surface);
-		border: 1px solid var(--accent); border-radius: 8px; padding: 2px 6px; white-space: nowrap; z-index: 2; }
+		border: 1px solid var(--accent); border-radius: 8px; padding: 3px 8px; white-space: nowrap; z-index: 2; font-variant-numeric: tabular-nums; }
 	/* The auction: four columns, N E S W, each headed by its player. */
 	.br-auction { display: grid; grid-template-columns: repeat(4, minmax(60px, 1fr)); width: 100%; max-width: 360px; border: 1px solid var(--rule); border-radius: 10px;
 		background: var(--surface); overflow: hidden; font-size: 0.85rem; }
@@ -167,8 +169,9 @@ style.textContent = `
 	.br-card .br-face { position: absolute; left: 0; top: 0; width: var(--hw); height: var(--hh); transition: transform 0.12s; }
 	.br-card.ok .br-face { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--accent), 0 0 14px var(--glow); }
 	.br-card[aria-disabled="true"] { cursor: grab; }
-	.br-card[aria-disabled="true"] .br-face { opacity: 0.8; }
-	.br-dim .br-card[aria-disabled="true"] .br-face { opacity: 0.6; }
+	/* A card that does not play now is dimmed, never see-through (Lokesh, 2026-12-08: "cards are transparent in bridge, cards should be opaque"). */
+	.br-card[aria-disabled="true"] .br-face { filter: saturate(0.55) brightness(0.9); }
+	.br-dim .br-card[aria-disabled="true"] .br-face { filter: saturate(0.35) brightness(0.8); }
 	.br-card:focus-visible { outline: none; }
 	.br-card:focus-visible .br-face { outline: 3px solid var(--accent); outline-offset: 2px; }
 	.br-face { position: relative; box-sizing: border-box; border-radius: 7px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--suit);
@@ -535,6 +538,7 @@ function renderTable() {
 		for (const p of showing.cards) {
 			const slot = el("div", `br-slot s${place(p.seat)}${showing.winner === p.seat ? " win" : ""}`);
 			slot.dataset.seat = String(p.seat);
+			slot.dataset.card = String(p.card);
 			slot.style.setProperty("--seat", seatVar(p.seat));
 			slot.append(face(p.card));
 			trickEl.append(slot);
@@ -952,9 +956,23 @@ function render() {
 	renderHand();
 	sizes();
 	renderNext();
-	// Yours from your hand, the dummy's from the dummy, the others' from their seats.
-	for (const [slot, seat] of arriving) cardDrag.arrive(slot, seat === view.you ? handCards : seat === view.dummy && !dummyEl.hidden ? dummyCards : seatEl(seat));
+	// Yours from where it stood in your hand, the dummy's from its place in the
+	// dummy (both face up); the others' face down from their seats, turned
+	// face up on the way.
+	for (const [slot, seat] of arriving) {
+		const card = Number(slot.dataset.card);
+		const from = seat === view.you ? (handWas.get(card) ?? handCards) : seat === view.dummy && (dummyWas.has(card) || !dummyEl.hidden) ? (dummyWas.get(card) ?? dummyCards) : handSpot(seat);
+		const open = seat === view.you || seat === view.dummy;
+		noted("play", seat, seat === view.you ? "hand" : seat === view.dummy ? "dummy" : "seat", "trick", cardDrag.arrive(slot, from, { flip: !open, ms: 360 }));
+	}
 	arriving = [];
+	// The dummy going down: its cards laid out from its seat, face up one after another, once the opening lead has landed.
+	if (dummyDown && !dummyEl.hidden) {
+		const cards = dummyCards.querySelectorAll(".br-card");
+		cardDrag.deal(cards, dummyDown, { gap: 40, flip: true, delay: 360 });
+		noted("dummy", view.dummy, "seat", "dummy", cards.length);
+	}
+	dummyDown = null;
 	if (dealing && view.phase !== "setup") {
 		dealing = false;
 		const fresh = [...handCards.querySelectorAll(".br-card")].filter((c) => !dealt.has(`${view.hand}:${c.dataset.card}`));
@@ -963,10 +981,29 @@ function render() {
 	for (const c of handCards.querySelectorAll(".br-card")) dealt.add(`${view.hand}:${c.dataset.card}`);
 }
 let dealing = false; // the next hand drawn is dealt in
+// Where your cards and the dummy's stood before this view (a card played by a tap flies from there), and the dummy's seat as it went down.
+let handWas = new Map();
+let dummyWas = new Map();
+let dummyDown = null;
+/** Where seat `i` holds its cards: the little back by its count, else its box. */
+const handSpot = (i) => seatEl(i)?.querySelector(".br-tag.n .br-mini") ?? seatEl(i);
+// For the tests: what was set moving, newest last ({ kind, seat, from, to, ran }).
+const motions = [];
+function noted(kind, seat, from, to, ran) {
+	motions.push({ kind, seat, from, to, ran: !!ran });
+	if (motions.length > 60) motions.shift();
+}
 const dealt = new Set(); // cards already dealt in, per deal
 
-arcade.on("view", ({ state }) => {
+arcade.on("view", cardDrag.paced(({ state }) => {
 	const before = view;
+	const rects = (box) => new Map([...box.querySelectorAll(".br-card")].map((c) => [Number(c.dataset.card), c.getBoundingClientRect()]));
+	handWas = rects(handCards);
+	dummyWas = dummyEl.hidden ? new Map() : rects(dummyCards);
+	// The dummy just put down (not yours): it comes from where its seat was.
+	if (before && before.hand === state.hand && before.match === state.match && !Array.isArray(before.dummyCards) && Array.isArray(state.dummyCards) && state.dummy !== state.you) {
+		dummyDown = seatEl(state.dummy)?.getBoundingClientRect() ?? null;
+	}
 	view = state;
 	if (!before || before.match !== state.match || before.hand !== state.hand) {
 		handOrder = null; // a new deal: by suit, and dealt (the cards fly from the dealer's seat)
@@ -1010,8 +1047,8 @@ arcade.on("view", ({ state }) => {
 	if (playing() && amHost()) keepHouse(state.house);
 	renderSetup();
 	render();
-	if (!holdTrick) arcade.idle?.();
-});
+	if (!holdTrick) setTimeout(() => arcade.idle?.(), cardDrag.flying);
+}));
 arcade.on("rejected", (m) => {
 	said.textContent = m.reason;
 });
@@ -1020,4 +1057,4 @@ addEventListener("resize", render);
 new ResizeObserver(() => render()).observe(stage);
 
 /** For the tests: the view, whether this phone acts now, and the trick held on the table. */
-arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), myMove: myMove(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse }, busy: held(), late });
+arcade.debug = () => ({ ...(view ?? { seats: [], cards: [], legal: [] }), motions: motions.map((m) => ({ ...m })), myMove: myMove(), holding: !!holdTrick, host: amHost(), kept: lastHouse && { ...lastHouse }, busy: held(), late });
