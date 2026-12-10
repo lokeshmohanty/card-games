@@ -45,7 +45,7 @@
 // shapes (hearts and diamonds in the theme's first player colour, spades and
 // clubs in ink), a star on every joker — printed, or of the wild rank.
 //
-// The rules (Pool 101 or one deal) are asked only before the first game
+// The rules (Pool 101, Pool 201 or one deal; the jokers) are asked only before the first game
 // (Lokesh, 2026-11-23, as Ludo): PLAY AGAIN deals straight away with them; at
 // the end the host's phone says "Next game: … · CHANGE"; and they are kept on
 // the host's phone ("house" in the game's storage), so a one-tap start with
@@ -186,6 +186,17 @@ style.textContent = `
 	.rm-opt .t small { font-size: 0.8rem; color: var(--ink-2); }
 	.rm-opt[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 	.rm-opt:disabled { cursor: default; opacity: 0.85; }
+	/* The host's other rules (the pool's limit, the jokers): one line of what they are, opened by MORE OPTIONS. */
+	.rm-more { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 10px; border-radius: 10px; border: 1px dashed var(--rule);
+		background: transparent; color: var(--ink-2); font: inherit; font-size: 0.8rem; text-align: left; cursor: pointer; }
+	.rm-more b { color: var(--ink); font-weight: 600; }
+	.rm-more .chev { margin-left: auto; flex: none; font: 700 0.8rem var(--font-mono); color: var(--accent); }
+	.rm-set { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink-2); }
+	.rm-set > span { min-width: 4.6em; }
+	.rm-pill { min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 2px solid var(--rule); background: var(--surface-2); color: var(--ink);
+		font: 700 0.8rem var(--font-mono); cursor: pointer; }
+	.rm-pill[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+	.rm-pill:disabled { cursor: default; opacity: 0.85; }
 	.rm-reveal { display: flex; flex-direction: column; gap: 8px; }
 	/* NEXT DEAL stays in reach while six hands scroll above it. */
 	.rm-panel > .rm-next-deal { position: sticky; bottom: 0; flex: none; box-shadow: 0 -6px 10px var(--surface); }
@@ -813,6 +824,32 @@ function ask(title, text, yes, onYes) {
 	stage.append(sheet);
 }
 const MODE_TEXT = { pool: "Counts add up deal after deal; reach 101 and you are out. The last one left wins.", points: "A single deal: the lowest count wins." };
+const modeText = (mode, h) => (mode === "pool" ? MODE_TEXT.pool.replace("101", String(h.limit ?? RM.POOL)) : MODE_TEXT[mode]);
+const JOKER_WORDS = { both: "printed jokers and the cut joker wild", cut: "only the cut joker wild" };
+/** The pool's limit and the jokers in a few words, for the closed MORE OPTIONS line. */
+const moreWords = (h) => `${h.mode === "pool" ? `Pool to ${h.limit ?? RM.POOL} · ` : ""}${JOKER_WORDS[h.jokers] ?? JOKER_WORDS.both}`;
+/** The two other rules as rows of choices: the pool's limit (pool only) and the jokers. */
+function moreRows(h, enabled, pick) {
+	const row = (label, rule, list) => {
+		const r = el("div", "rm-set");
+		r.setAttribute("role", "group");
+		r.setAttribute("aria-label", label);
+		r.append(el("span", "", `${label}:`));
+		for (const [value, text] of list) {
+			const b = button("rm-pill", text, () => pick({ [rule]: value }));
+			b.dataset[rule] = String(value);
+			b.setAttribute("aria-pressed", String(h[rule] === value));
+			b.disabled = !enabled || (rule === "limit" && h.mode !== "pool");
+			r.append(b);
+		}
+		return r;
+	};
+	return [
+		row("Pool to", "limit", RM.LIMITS.map((x) => [x, String(x)])),
+		row("Wild", "jokers", [["both", "PRINTED + CUT"], ["cut", "CUT ONLY"]]),
+	];
+}
+let moreOpen = false;
 function renderSetup() {
 	if (view.phase !== "setup") {
 		if (sheet?.dataset.sheet === "setup") closeSheet();
@@ -829,11 +866,22 @@ function renderSetup() {
 		b.dataset.mode = mode;
 		b.setAttribute("aria-pressed", String(view.house.mode === mode));
 		const t = el("span", "t");
-		t.append(el("b", "", RM.MODE_NAMES[mode]), el("small", "", MODE_TEXT[mode]));
+		t.append(el("b", "", RM.matchName({ ...view.house, mode })), el("small", "", modeText(mode, view.house)));
 		b.append(t);
 		b.disabled = !host;
 		panel.append(b);
 	}
+	// The rest, folded: the defaults read in one line, so DEAL stays on the first screen.
+	const more = button("rm-more", null, () => {
+		moreOpen = !moreOpen;
+		renderSetup();
+	});
+	more.setAttribute("aria-expanded", String(moreOpen));
+	const words = el("span");
+	words.append(document.createTextNode("More options: "), el("b", "", moreWords(view.house)));
+	more.append(words, el("span", "chev", moreOpen ? "HIDE" : "SHOW"));
+	panel.append(more);
+	if (moreOpen) panel.append(...moreRows(view.house, host, (patch) => arcade.act({ house: patch })));
 	const go = button("rm-btn go", host ? "DEAL" : "WAITING FOR THE HOST", () => arcade.act({ start: true }));
 	go.disabled = !host;
 	panel.append(go);
@@ -899,7 +947,7 @@ function renderReveal() {
 // ------------------------------------------------------------ next game
 
 let choosingNext = false;
-const houseWords = (h) => RM.MODE_NAMES[h.mode];
+const houseWords = (h) => `${RM.matchName(h)}${h.jokers === "cut" ? ", only the cut joker wild" : ""}`;
 /** The next game's rules, as the host's own rules have them; null where there is none to change. */
 function nextGame() {
 	if (!view || view.phase !== "over" || !amHost()) return null;
@@ -943,11 +991,11 @@ function renderNext() {
 		b.dataset.mode = mode;
 		b.setAttribute("aria-pressed", String(n.house.mode === mode));
 		const t = el("span", "t");
-		t.append(el("b", "", RM.MODE_NAMES[mode]), el("small", "", MODE_TEXT[mode]));
+		t.append(el("b", "", RM.matchName({ ...n.house, mode })), el("small", "", modeText(mode, n.house)));
 		b.append(t);
 		return b;
 	});
-	nextEl.replaceChildren(line, ...opts);
+	nextEl.replaceChildren(line, ...opts, ...moreRows(n.house, true, pickNext));
 }
 
 // ------------------------------------------------------------ motion

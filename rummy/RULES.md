@@ -3,7 +3,7 @@
 Indian Rummy with 13 cards. Two to six players; bots fill empty seats. Make your hand into sequences and sets, then declare.
 
 ## The cards
-- Two packs and four printed jokers: 108 cards.
+- Two packs and four printed jokers: 108 cards (104 with only the cut joker wild, below).
 - **The deal.** Everyone gets 13 cards. One card is turned up to start the discard pile; the rest are the stock.
 - **The wild joker.** One more card is cut and laid face up under the stock (it is the stock's last card). Every card of its rank, in any suit, is wild for the deal, and so are the printed jokers. If the cut card is a printed joker, aces are wild.
 - **Values.** A, K, Q and J count 10; number cards their number; jokers 0.
@@ -40,6 +40,10 @@ Nobody counts more than 80 in one deal.
 The host picks before the first game:
 - **Pool 101** (to begin with): the counts add up deal after deal. Reach 101 and you are out. The last player left wins.
 - **One deal:** the lowest count wins.
+
+And, under **More options**:
+- **Pool to:** **101** (to begin with) or **201**. Out at 201 instead of 101; drops (20, 40) and a wrong declaration (80) cost the same.
+- **Wild:** **printed jokers and the cut joker** (to begin with), or **the cut joker only**. With the cut joker only, the printed jokers are taken out of the deck: two packs, 104 cards, so every wild card is of the cut card's rank (and the cut card can never be a printed joker). (The rule books we checked, pagat.com and Wikipedia, don't cover this variant; taking the printed jokers out, rather than leaving them in as dead cards, is our choice: it is the plain two-pack game.)
 
 **PLAY AGAIN** keeps the rules. At the end, **CHANGE** on the host's screen picks them for the next game. Playing alone against bots, the game starts straight away with the rules you last played. The deal moves on one seat each deal.
 

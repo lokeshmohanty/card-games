@@ -40,7 +40,7 @@
 //
 // The match (the host picks, before the first game only): **Pool 101** (the
 // default): the counts add up, a player at 101 or more is out, the last one
-// left wins; or **one deal**: the lowest count wins. The rules are asked only
+// left wins (or **Pool 201**, at 201); or **one deal**: the lowest count wins. The rules are asked only
 // the first time (Lokesh, 2026-11-23, as Ludo): PLAY AGAIN deals straight
 // away with the same rules, or the ones picked at the end ("Next game: … ·
 // CHANGE": `nextGame()` / `setNext()`); one person with bots deals straight
@@ -66,7 +66,7 @@
 //   { drop: true }                        your turn, before drawing
 //   { arrange: [[id…]…] }                 any time in a deal: your hand, grouped
 //   { next: deal }                        after a deal: the next one
-//   { house: { mode }, start: true }      the host, at the setup
+//   { house: { mode, limit, jokers }, start: true }   the host, at the setup
 
 (() => {
 	const SUITS = ["spades", "hearts", "diamonds", "clubs"];
@@ -84,6 +84,13 @@
 	const POOL = 101;
 	const MODES = ["pool", "points"];
 	const MODE_NAMES = { pool: "Pool 101", points: "One deal" };
+	// The host's options (Lokesh, 2026-12-10): the pool's limit, 101 (the
+	// default) or 201, drops and the wrong show's 80 the same either way; and
+	// the jokers, "both" (the printed jokers and the cut card's rank wild, the
+	// default) or "cut" (only the cut card's rank wild: the printed jokers are
+	// left out of the deck, 104 cards, so the cut is never a printed joker).
+	const LIMITS = [101, 201];
+	const JOKERS = ["both", "cut"];
 	const MIN_SEATS = 2;
 	const MAX_SEATS = 6;
 	const LOG = 16;
@@ -419,18 +426,22 @@
 		return declaration(a.groups, hand, wild).ok ? a : null;
 	}
 
-	const DEFAULT_HOUSE = { mode: "pool" };
-	/** The rules from anything (kept on a phone, carried over): a mode offered, else the default. */
+	const DEFAULT_HOUSE = { mode: "pool", limit: POOL, jokers: "both" };
+	/** The rules from anything (kept on a phone, carried over): each one offered, else its default. */
 	function cleanHouse(h) {
 		const ok = h && typeof h === "object" && !Array.isArray(h);
-		return { mode: ok && MODES.includes(h.mode) ? h.mode : DEFAULT_HOUSE.mode };
+		const pick = (k, list) => (ok && list.includes(h[k]) ? h[k] : DEFAULT_HOUSE[k]);
+		return { mode: pick("mode", MODES), limit: pick("limit", LIMITS), jokers: pick("jokers", JOKERS) };
 	}
+	const OFFERED = { mode: MODES, limit: LIMITS, jokers: JOKERS };
 	/** Why `patch` is not a change of the rules; null when it is. */
 	function houseProblem(patch) {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) return "no such rule";
-		for (const [k, v] of Object.entries(patch)) if (!(k === "mode" && MODES.includes(v))) return "no such rule";
+		for (const [k, v] of Object.entries(patch)) if (!OFFERED[k]?.includes(v)) return "no such rule";
 		return null;
 	}
+	/** The match's name: "Pool 101", "Pool 201" or "One deal". */
+	const matchName = (h) => (h.mode === "pool" ? `Pool ${h.limit ?? POOL}` : MODE_NAMES[h.mode]);
 
 	/**
 	 * The managed rules (docs/sdk-v2.md, Layer 2). `isHost(id)`: whether that
@@ -445,6 +456,8 @@
 		/** In this deal (not dropped, not shown wrong, not out of the pool). */
 		const inDeal = (i) => s.status[i] === "in";
 		const stillIn = (i) => !s.out[i];
+		/** The pool's limit: 101, or 201 when the host picked it. */
+		const limit = () => s.house.limit ?? POOL;
 		function nextWhere(i, ok) {
 			for (let k = 1; k <= N(); k++) {
 				const j = (i + k) % N();
@@ -478,10 +491,11 @@
 			s.groups[i] = groups;
 		}
 
-		/** A new deal: shuffle 108, thirteen each from the player after the dealer, the cut, the first card up. */
+		/** A new deal: shuffle 108 (104 with only the cut joker wild), thirteen each from the player after the dealer, the cut, the first card up. */
 		function newDeal() {
 			const r = rng(s.rng);
-			const deck = shuffle(Array.from({ length: CARDS }, (_, i) => i), r);
+			// Only the cut joker wild: the two packs without their printed jokers.
+			const deck = shuffle(Array.from({ length: s.house.jokers === "cut" ? PRINTED : CARDS }, (_, i) => i), r);
 			s.deal++;
 			s.hands = s.seats.map(() => []);
 			s.status = s.seats.map((_, i) => (stillIn(i) ? "in" : "out"));
@@ -571,7 +585,7 @@
 			s.seats.forEach((_, i) => {
 				if (s.out[i]) return;
 				s.totals[i] += points[i];
-				if (pool && s.totals[i] >= POOL) {
+				if (pool && s.totals[i] >= limit()) {
 					s.out[i] = true;
 					s.outAt[i] = s.deal;
 					outNow.push(i);
@@ -744,7 +758,7 @@
 			const hand = s.hands[i];
 			if (!s.drawn) {
 				// A drop now and then, before the first draw, with a hand far from anything.
-				if (!s.hasDrawn[i] && (s.house.mode !== "pool" || s.totals[i] + FIRST_DROP < POOL)) {
+				if (!s.hasDrawn[i] && (s.house.mode !== "pool" || s.totals[i] + FIRST_DROP < limit())) {
 					const sv = solver(hand, s.wild);
 					const jokers = hand.filter((c) => isJoker(c, s.wild)).length;
 					if (!jokers && sv.cost(1, 0) === Infinity && sv.cost(0, 0) >= 50 && chance(i) < 0.5) return { drop: true };
@@ -960,7 +974,7 @@
 					wrong: s.wrong.map((x) => ({ seat: x.seat, reason: x.reason })),
 					outcome: open && s.outcome ? JSON.parse(JSON.stringify(s.outcome)) : null,
 					history: s.history.map((h) => ({ ...h, points: [...h.points] })),
-					pool: POOL,
+					pool: limit(),
 					log: s.log.map((e) => ({ ...e })),
 				};
 			},
@@ -983,7 +997,8 @@
 					ranking: ranking.map((slot) => slot.map((i) => s.seats[i])),
 					scores: Object.fromEntries(s.seats.map((id, i) => [id, pts[i]])),
 					details: [
-						{ label: "Game", value: MODE_NAMES[s.house.mode] },
+						{ label: "Game", value: matchName(s.house) },
+						{ label: "Jokers", value: s.house.jokers === "cut" ? "only the cut joker" : "printed and cut" },
 						{ label: "Deals played", value: s.history.length },
 						{ label: "Wild joker", value: s.wild },
 					],
@@ -1029,7 +1044,7 @@
 	}
 
 	globalThis.rummyRules = {
-		SUITS, SUIT_NAMES, SUIT_MARKS, RANKS, VALUES, PRINTED, CARDS, HAND, FIRST_DROP, MIDDLE_DROP, FULL_COUNT, POOL, MODES, MODE_NAMES, MIN_SEATS, MAX_SEATS, DEFAULT_HOUSE,
+		SUITS, SUIT_NAMES, SUIT_MARKS, RANKS, VALUES, PRINTED, CARDS, HAND, FIRST_DROP, MIDDLE_DROP, FULL_COUNT, POOL, MODES, MODE_NAMES, LIMITS, JOKERS, matchName, MIN_SEATS, MAX_SEATS, DEFAULT_HOUSE,
 		cleanHouse, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, rng, fitsRun, fitsSet, classify, orderGroup, declaration, solver, count, findDeclaration, game,
 	};
 })();
