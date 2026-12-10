@@ -64,7 +64,9 @@ console.log("\nsetup and bidding");
 {
 	const g = game({ isHost: (id) => id === "p0" });
 	g.init({ seats: seatsOf(), seed: 4, match: 0, first: "p1" });
-	check("it opens on setup: pair rule on, three hands to win", v(g).phase === "setup" && v(g).house.pair === true && v(g).house.goal === 3);
+	check("it opens on setup: pair rule on, three hands to win, the seventh card on", v(g).phase === "setup" && v(g).house.pair === true && v(g).house.goal === 3 && v(g).house.seventh === true);
+	check("the host can turn the seventh card off, and on", g.apply({ action: { house: { seventh: false } }, by: "p0" }) == null && v(g, "p2").house.seventh === false && g.apply({ action: { house: { seventh: true } }, by: "p0" }) == null && v(g).house.seventh === true);
+	check("…only with true or false", g.apply({ action: { house: { seventh: "no" } }, by: "p0" }) === "no such rule");
 	check("only the host sets the rules", g.apply({ action: { house: { goal: 1 } }, by: "p2" }) === "the host sets the rules");
 	check("a target that is not offered is refused", g.apply({ action: { house: { goal: 4 } }, by: "p0" }) === "no such rule");
 	g.apply({ action: { house: { goal: 1, pair: false } }, by: "p0" });
@@ -238,6 +240,15 @@ console.log("\nthe seventh card");
 	check("playing it shows the trump, and it counts in that trick", e.apply({ action: { play: -1 }, by: "p3" }) == null && v(e).revealed && v(e).history[0]?.trump === "hearts" && v(e).tricks[1] === 1);
 
 	// The bots: a flat four takes the seventh card; a long strong suit lays a card aside.
+	// The seventh card off (a host's option, 2026-12-10): not offered, and the bot lays a card aside instead.
+	const off = picking(2, ["Jh", "9s", "Ad", "Kc"], stock);
+	const snap = off.snapshot();
+	snap.s.house.seventh = false;
+	off.restore({ snapshot: snap });
+	check("seventh card off: the view says so", v(off, "p2").house.seventh === false);
+	check("seventh card off: choosing it is refused", off.apply({ action: { seventh: true }, by: "p2" }) === "the seventh card is off at this table" && v(off).phase === "trump");
+	const ob = off.bot({ seat: "p2" });
+	check("seventh card off: a bot with no clear suit lays a card aside", Number.isInteger(ob?.trump) && off.apply({ action: ob, by: "p2" }) == null && v(off).phase === "play", JSON.stringify(ob));
 	check("a bot with no clear suit chooses the seventh card", JSON.stringify(picking(2, ["Jh", "9s", "Ad", "Kc"], stock).bot({ seat: "p2" })) === JSON.stringify({ seventh: true }));
 	check("…as with two small cards of one suit", picking(2, ["7h", "8h", "Ad", "Kc"], stock).bot({ seat: "p2" })?.seventh === true);
 	check("a bot with a strong suit lays a card aside", Number.isInteger(picking(2, four, stock).bot({ seat: "p2" })?.trump));
@@ -403,6 +414,29 @@ console.log("\nthe bots bid and play sensibly, and finish games");
 	check(`bidders make their bid at least 40% of the time (${made}/${hands})`, made / hands >= 0.4);
 	check(`the trump gets asked for (${reveals} times)`, reveals > 0);
 	check(`bots choose the seventh card sometimes (${sevenths} times)`, sevenths > 0);
+	// The seventh card off: the bots never choose it, and still finish.
+	let offDone = 0;
+	let offSevenths = 0;
+	let offRefused = 0;
+	for (let seed = 1; seed <= 10; seed++) {
+		// One person and three bots deal straight away with the rules last played on this phone.
+		const g = game({ last: () => ({ seventh: false }) });
+		g.init({ seats: seatsOf(true), seed: seed * 104729, match: 0 });
+		if (g.view({ seat: null }).house.seventh !== false) offRefused += 100;
+		for (let k = 0; k < 2000 && !g.result(); k++) {
+			const w = g.view({ seat: null });
+			if (w.phase === "hand-over") {
+				g.apply({ action: { next: w.hand }, by: "p0" });
+				continue;
+			}
+			const [who] = g.turn();
+			const a = g.bot({ seat: who });
+			if (a?.seventh) offSevenths++;
+			if (g.apply({ action: a, by: who }) != null) offRefused++;
+		}
+		if (g.result()) offDone++;
+	}
+	check(`seventh card off: ${offDone} of 10 bot games finished, none refused, no seventh card`, offDone === 10 && offRefused === 0 && offSevenths === 0, JSON.stringify({ offRefused, offSevenths }));
 	// A strong four bids; a weak one passes.
 	const strong = table((s) => {
 		s.hands[0] = ["Jh", "9h", "Ah", "Js"].map(C);

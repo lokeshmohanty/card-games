@@ -109,7 +109,8 @@ function bruteDeclaration(groups, hand, wild) {
 /** Every card exactly once across hands, stock, pile and dead hands. */
 function conserved(s) {
 	const all = [...s.hands.flat(), ...s.stock, ...s.pile, ...s.dead];
-	return all.length === CARDS && new Set(all).size === CARDS && all.every((c) => Number.isInteger(c) && c >= 0 && c < CARDS);
+	const n = s.house?.jokers === "cut" ? PRINTED : CARDS; // only the cut joker wild: no printed jokers in the deck
+	return all.length === n && new Set(all).size === n && all.every((c) => Number.isInteger(c) && c >= 0 && c < n);
 }
 
 /** A game of n seats, set up and dealt (seat 0 plays first), then edited by `edit(s)`. */
@@ -563,6 +564,55 @@ console.log("\npool 101");
 	check("out of the game, they can't move", g.apply({ action: { arrange: [] }, by: "p1" }) === "you are not in this deal" && g.apply({ action: { draw: "stock" }, by: "p1" }) === "you are out of the game");
 }
 
+console.log("\npool 201 (a host's option)");
+{
+	const win = "Ah 2h 3h 5s 6s X0 8s 7d 7c 7h Kd Kc Ks";
+	const heavy = "2c 4c 6c 8h 10h Qd Ks' Jd Ac 9c' 3d 5d 7s";
+	const g = table(3, (s) => {
+		inPlay(s, [win, heavy, "Qs Qh' Jh 10d 8d 7h' Kc' Ad 6d 4d 2d 3s 5c"], { pile: ["10s"], wild: "9" });
+		s.totals = [0, 110, 121];
+	}, { mode: "pool", limit: 201 });
+	check("the view carries the limit: 201", v(g).pool === 201 && v(g).house.limit === 201);
+	g.apply({ action: { draw: "pile" }, by: "p0" });
+	g.apply({ action: { declare: C("10s"), groups: [Cs("Ah 2h 3h"), Cs("5s 6s X0 8s"), Cs("7d 7c 7h"), Cs("Kd Kc Ks")] }, by: "p0" });
+	const w = v(g);
+	check("190 stays in at 201; exactly 201 is out", w.outcome.points.join() === "0,80,80" && w.totals.join() === "0,190,201" && w.out.join() === "false,false,true" && w.phase === "deal-over");
+	check("a drop is still 20 first, 40 later (the penalties do not change)", w.dropCost === 20 || w.dropCost === 40);
+	const d = table(2, (s) => inPlay(s, [win, heavy], { pile: ["10s"] }), { mode: "pool", limit: 201 });
+	d.apply({ action: { drop: true }, by: "p0" });
+	check("a first drop in Pool 201 costs 20, as in Pool 101", v(d).totals[0] === 20, JSON.stringify(v(d).totals));
+	check("the result's name: Pool 201", R.matchName({ mode: "pool", limit: 201 }) === "Pool 201" && R.matchName({ mode: "pool", limit: 101 }) === "Pool 101" && R.matchName({ mode: "points", limit: 201 }) === "One deal");
+}
+
+console.log("\nonly the cut joker wild (a host's option)");
+{
+	let printed = 0;
+	let cutPrinted = 0;
+	let sizes = true;
+	for (let seed = 1; seed <= 60; seed++) {
+		const g = game();
+		g.init({ seats: seatsOf(6), seed, match: 0, first: "p0" });
+		g.apply({ action: { house: { jokers: "cut" }, start: true }, by: "p0" });
+		const st = g.snapshot().s;
+		const all = [...st.hands.flat(), ...st.stock, ...st.pile];
+		if (all.length !== 104 || !conserved(st)) sizes = false;
+		printed += all.filter(isPrinted).length;
+		if (isPrinted(st.cut)) cutPrinted++;
+		if (st.wild !== rankOf(st.cut)) sizes = false;
+	}
+	check("the deck is the two packs alone: 104 cards, no printed joker anywhere (60 deals)", sizes && printed === 0, `${printed}`);
+	check("so the cut card is never a printed joker, and its rank is wild", cutPrinted === 0 && sizes);
+	const b = game();
+	b.init({ seats: seatsOf(2), seed: 5, match: 0, first: "p0" });
+	b.apply({ action: { start: true }, by: "p0" });
+	check("the default keeps the printed jokers: 108 cards", [...b.snapshot().s.hands.flat(), ...b.snapshot().s.stock, ...b.snapshot().s.pile].length === 108);
+	// A declaration on the cut joker alone still works: 9s wild.
+	const g = table(2, (s) => inPlay(s, ["Ah 2h 3h 5s 6s 9c 8s 7d 7c 7h Kd Kc Ks", "2c 3c 4c 5h 6h 7h' Qd Qs Js 10s 4d 6d 8h"], { pile: ["10d"], wild: "9" }), { mode: "points", jokers: "cut" });
+	g.apply({ action: { draw: "pile" }, by: "p0" });
+	check("a 9 (the wild rank) stands in for the 7♠: a valid show", g.apply({ action: { declare: C("10d"), groups: [Cs("Ah 2h 3h"), Cs("5s 6s 9c 8s"), Cs("7d 7c 7h"), Cs("Kd Kc Ks")] }, by: "p0" }) == null && v(g).outcome.winner === 0);
+	check("the result says only the cut joker", g.result()?.details.some((x) => x.label === "Jokers" && x.value === "only the cut joker"));
+}
+
 console.log("\none deal (points)");
 {
 	const g = table(3, (s) => inPlay(s, ["Ah 2h 3h 5s 6s X0 8s 7d 7c 7h Kd Kc Ks", "2c 3c 4c 5h 6h 7h' Qd Qs Js 10s 4d 6d 8h", "Ac 2s 3s 4s 4h 6c 7s 8c 8d Jd Jc Jh 5c"], { pile: ["10d"] }), { mode: "points" });
@@ -650,7 +700,10 @@ console.log("\nthe rules: only the first time");
 {
 	let g = game({ isHost: (id) => id === "p0" });
 	g.init({ seats: seatsOf(3), seed: 4, match: 0, first: "p1" });
-	check("people at the table, a first game: the setup, Pool 101 to begin with", v(g).phase === "setup" && v(g).house.mode === "pool");
+	check("people at the table, a first game: the setup, Pool 101 and both jokers to begin with", v(g).phase === "setup" && JSON.stringify(v(g).house) === '{"mode":"pool","limit":101,"jokers":"both"}');
+	check("the host picks 201 and only the cut joker; every phone's view shows them", g.apply({ action: { house: { limit: 201, jokers: "cut" } }, by: "p0" }) == null && v(g, "p2").house.limit === 201 && v(g, "p2").house.jokers === "cut");
+	check("a limit or jokers not offered are refused", g.apply({ action: { house: { limit: 150 } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { jokers: "none" } }, by: "p0" }) === "no such rule");
+	g.apply({ action: { house: { limit: 101, jokers: "both" } }, by: "p0" });
 	check("only the host sets the rules", g.apply({ action: { house: { mode: "points" } }, by: "p2" }) === "the host sets the rules");
 	check("a mode that is not offered is refused", g.apply({ action: { house: { mode: "201" } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { pool: 101 } }, by: "p0" }) === "no such rule");
 	check("moves wait for the deal", g.apply({ action: { draw: "stock" }, by: "p1" }) === "wait for the deal");
@@ -662,7 +715,10 @@ console.log("\nthe rules: only the first time");
 	g = game({ last: () => ({ mode: "points" }) });
 	g.init({ seats: seatsOf(2, true), seed: 1, match: 0 });
 	check("…with the rules last played on this device", v(g).phase === "play" && v(g).house.mode === "points");
-	for (const [label, kept] of [["junk", 42], ["a mode not offered", { mode: "deals" }], ["wrong types", { mode: 1 }]]) {
+	g = game({ last: () => ({ mode: "pool", limit: 201, jokers: "cut" }) });
+	g.init({ seats: seatsOf(3, true), seed: 1, match: 0 });
+	check("…kept Pool 201 and only the cut joker too", v(g).phase === "play" && v(g).house.limit === 201 && v(g).house.jokers === "cut" && v(g).pool === 201);
+	for (const [label, kept] of [["junk", 42], ["a mode not offered", { mode: "deals" }], ["wrong types", { mode: 1 }], ["a limit not offered", { limit: 150, jokers: 1 }]]) {
 		const k = game({ last: () => kept });
 		k.init({ seats: seatsOf(3, true), seed: 1, match: 0 });
 		check(`kept rules that are ${label}: the default`, v(k).phase === "play" && v(k).house.mode === "pool");
@@ -686,7 +742,7 @@ console.log("\nthe rules: only the first time");
 	g.apply({ action: { declare: C("10d") }, by: "p0" });
 	check("(the game is over)", v(g).phase === "over");
 	check("at the end, the next game is this one's rules", g.nextGame().house.mode === "points");
-	check("setNext refuses a mode not offered and an unknown rule", g.setNext({ mode: "201" }) === "no such rule" && g.setNext({ jokers: 2 }) === "no such rule");
+	check("setNext refuses a mode not offered and an unknown rule", g.setNext({ mode: "201" }) === "no such rule" && g.setNext({ jokers: 2 }) === "no such rule" && g.setNext({ limit: 301 }) === "no such rule");
 	check("setNext (CHANGE at the end) takes the mode", g.setNext({ mode: "pool" }) == null && g.nextGame().house.mode === "pool");
 	g.init({ seats: seatsOf(2), seed: 2, match: 1, first: "p1" });
 	check("PLAY AGAIN: dealt straight away with the rules picked at the end (people too)", v(g).phase === "play" && v(g).house.mode === "pool" && v(g).turn === 1 && v(g).totals.join() === "0,0");
@@ -806,18 +862,22 @@ console.log("\nthe bots play whole games, two to six, both modes");
 	let maxMs = 0;
 	const seen = { pile: 0, stock: 0, drop: 0, declare: 0, reshuffle: 0 };
 	for (const n of [2, 3, 4, 5, 6]) {
-		for (const mode of ["pool", "points"]) {
-			for (let seed = 1; seed <= (mode === "pool" ? 6 : 10); seed++) {
+		const houses = [{ mode: "pool" }, { mode: "points" }, { mode: "pool", limit: 201, jokers: "cut" }, { mode: "points", jokers: "cut" }];
+		for (const house of houses) {
+			const { mode } = house;
+			const seeds = house.limit === 201 ? 3 : house.jokers === "cut" ? 5 : mode === "pool" ? 6 : 10;
+			for (let seed = 1; seed <= seeds; seed++) {
 				games++;
 				const g = game();
 				try {
 					g.init({ seats: seatsOf(n, true), seed: seed * 7919 + n, match: 0, first: `p${seed % n}` });
-					if (v(g).phase === "setup") g.apply({ action: { house: { mode }, start: true }, by: "p0" });
-					else if (v(g).house.mode !== mode) {
-						// One person and bots deals at once with the default: set the mode from the setup instead.
+					if (v(g).phase === "setup") g.apply({ action: { house, start: true }, by: "p0" });
+					else if (JSON.stringify(v(g).house) !== JSON.stringify({ ...v(g).house, ...house })) {
+						// One person and bots deals at once with the default: set the rules from the setup instead.
 						g.init({ seats: seatsOf(n), seed: seed * 7919 + n, match: 0, first: `p${seed % n}` });
-						g.apply({ action: { house: { mode }, start: true }, by: "p0" });
+						g.apply({ action: { house, start: true }, by: "p0" });
 					}
+					if (house.jokers === "cut" && g.snapshot().s.hands.flat().some((c) => c >= PRINTED)) broken++;
 					let lastDeal = 0;
 					for (let k = 0; k < 20000 && !g.result(); k++) {
 						const st = g.snapshot().s;
@@ -851,17 +911,18 @@ console.log("\nthe bots play whole games, two to six, both modes");
 						const flat = r.ranking.flat();
 						if (r.kind === "ffa" && flat.length === n && new Set(flat).size === n && flat.every((id) => id in r.scores)) legal++;
 						const st = g.snapshot().s;
+						if (mode === "pool" && st.totals.some((t, i) => st.out[i] !== t >= (house.limit ?? 101))) legal--;
 						if (mode === "pool" && !(st.out.filter((x) => !x).length === 1 && r.ranking[0].length === 1 && !st.out[st.seats.indexOf(r.ranking[0][0])])) legal--;
 						if (mode === "points" && st.history.length !== 1) legal--;
 					}
 				} catch (e) {
 					errors++;
-					console.log("    error:", n, mode, seed, e.stack);
+					console.log("    error:", n, JSON.stringify(house), seed, e.stack);
 				}
 			}
 		}
 	}
-	check(`${finished} of ${games} bot games finished`, finished === games);
+	check(`${finished} of ${games} bot games finished (Pool 101, one deal, Pool 201 and only the cut joker wild)`, finished === games);
 	check("no exceptions", errors === 0, `${errors}`);
 	check("no bot move was refused", refused === 0, `${refused}`);
 	check("no bot declared wrongly", wrong === 0, `${wrong}`);

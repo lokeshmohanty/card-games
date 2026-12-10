@@ -74,7 +74,8 @@ console.log("\nsetup");
 	const g = game({ now, isHost: (id) => id === "p0" });
 	g.init({ seats: people(3), seed: 1, match: 0, first: "p1" });
 	let v = g.view({ seat: "p2" });
-	check("it opens on setup: every category, 45 seconds, two turns each", v.phase === "setup" && v.opts.cats.length === CATEGORIES.length && v.opts.secs === 45 && v.opts.turns === 2);
+	check("it opens on setup: every category, 45 seconds, two turns each", v.phase === "setup" && v.opts.cats.length === CATEGORIES.length && v.opts.secs === 45 && v.opts.turns === 2 && v.opts.penalty === true);
+	check("the wrong-tap penalty: on or off, nothing else", g.apply({ action: { opts: { penalty: "x" } }, by: "p0" }) === "no such option" && g.apply({ action: { opts: { penalty: false } }, by: "p0" }) == null && g.view({ seat: "p2" }).opts.penalty === false && g.apply({ action: { opts: { penalty: true } }, by: "p0" }) == null);
 	check("only the host picks", g.apply({ action: { opts: { secs: 30 } }, by: "p1" }) === "the host picks");
 	check("not no category", g.apply({ action: { opts: { cats: [] } }, by: "p0" }) === "pick at least one category");
 	check("no other time", g.apply({ action: { opts: { secs: 20 } }, by: "p0" }) === "no such time");
@@ -137,6 +138,37 @@ console.log("\na round on every phone");
 	const r = g.result();
 	check("after everyone has guessed (once each), the game ends with a ranking by points", g.view({ seat: null }).phase === "over" && r?.kind === "ffa" && r.ranking[0].length >= 1, JSON.stringify(r));
 	check("…and each player's guessing, for the arcade's achievements (seatFacts): right, missed, fast", JSON.stringify(r?.seatFacts) === '{"p0":{"right":1,"missed":0,"fast":1},"p1":{"right":1,"missed":0,"fast":1},"p2":{"right":0,"missed":1,"fast":0}}', JSON.stringify(r?.seatFacts));
+}
+
+console.log("\nno penalty for a wrong tap (a host's option)");
+{
+	const g = game({ now });
+	g.init({ seats: people(3), seed: 5, match: 0, first: "p1" });
+	g.apply({ action: { opts: { secs: 30, turns: 1, penalty: false } }, by: "p0" });
+	g.apply({ action: { start: true }, by: "p0" });
+	pass(g, READY_MS);
+	const answer = answerOf(g);
+	const wrongs = [0, 1, 2, 3].filter((k) => k !== answer).slice(0, 3);
+	for (const k of wrongs) g.apply({ action: { pick: k }, by: "p1" });
+	let v = g.view({ seat: "p1" });
+	check("three wrong taps strike three out and cost no time", wrongs.every((k) => v.struck.includes(k)) && v.msLeft === 30_000 && v.phase === "guess", `${v.msLeft}`);
+	g.apply({ action: { pick: answer }, by: "p1" });
+	v = g.view({ seat: "p1" });
+	check("…and a right tap still scores the fast bonus (all the time left)", v.phase === "reveal" && v.scores[1] === SCORE.guess + SCORE.fast);
+	// Bots under the option: they still finish.
+	let games = 0;
+	for (let seed = 1; seed <= 5; seed++) {
+		const b = game({ now, last: () => ({ secs: 30, turns: 1, penalty: false }) });
+		b.init({ seats: [{ id: "p0", bot: false }, ...[1, 2].map((i) => ({ id: `bot_${i}`, bot: true }))], seed, match: 0, first: "bot_1" });
+		if (b.view({ seat: null }).opts.penalty !== false) break;
+		for (let k = 0; k < 2000 && b.view({ seat: null }).phase !== "over"; k++) {
+			const w = b.view({ seat: null });
+			if (w.phase === "guess" && w.guesser === 0) b.apply({ action: { pick: answerOf(b) }, by: "p0" });
+			pass(b, 500);
+		}
+		if (b.result()) games++;
+	}
+	check(`no penalty kept on the phone: a person and two bots finish every game (${games} of 5)`, games === 5);
 }
 
 console.log("\nno repeats until the pool is spent");

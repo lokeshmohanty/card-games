@@ -9,9 +9,9 @@ sibling [lokeshmohanty/web-games](https://github.com/lokeshmohanty/web-games).
 | Game | Folder | Players | What it is |
 |---|---|---|---|
 | Guess What | [`guess-what/`](guess-what) | 2–8 | A picture clue party game: everyone sees the picture but the guesser, who picks it from nine. Across phones (clues out loud or typed), or on one phone with people sharing it. 343 pictures in six categories (Emoji 11 or older, so Android 9 draws them), none repeated until all are seen |
-| 29 | [`twenty-nine/`](twenty-nine) | 4 | The traditional Indian trick-taking game: two partnerships, bids 16–28, a hidden trump shown on demand, J 3 · 9 2 · A 1 · 10 1; the pair rule as an option |
-| Bridge | [`bridge/`](bridge) | 4 | Contract bridge scored as Chicago: two partnerships, an auction from 1♣ to 7NT with doubles and redoubles, the dummy face up and played by the declarer, four deals with the vulnerability changing and part-scores carried towards game; 1, 2 or 3 Chicagos |
-| Rummy | [`rummy/`](rummy) | 2–6 | Indian Rummy, 13 cards: two packs and four jokers, a cut card's rank wild, sequences and sets, declare with two sequences (one pure); drops 20/40, a wrong show 80. Pool 101 or one deal. Drag to arrange, draw, discard and declare |
+| 29 | [`twenty-nine/`](twenty-nine) | 4 | The traditional Indian trick-taking game: two partnerships, bids 16–28, a hidden trump shown on demand, J 3 · 9 2 · A 1 · 10 1; the pair rule and the seventh card as options |
+| Bridge | [`bridge/`](bridge) | 4 | Contract bridge scored as Chicago: two partnerships, an auction from 1♣ to 7NT with doubles and redoubles, the dummy face up and played by the declarer, four deals with the vulnerability changing and part-scores carried towards game; 1, 2 or 3 Chicagos, or never vulnerable |
+| Rummy | [`rummy/`](rummy) | 2–6 | Indian Rummy, 13 cards: two packs and four jokers, a cut card's rank wild, sequences and sets, declare with two sequences (one pure); drops 20/40, a wrong show 80. Pool 101 or 201, or one deal; printed jokers wild or only the cut joker. Drag to arrange, draw, discard and declare |
 
 Every game is multiplayer: alone, bots fill the other seats (they bid, play,
 give clues and guess). At the quick table a bot seat can instead be a PERSON

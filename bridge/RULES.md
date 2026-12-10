@@ -25,7 +25,7 @@ Contract bridge, scored as Chicago. Four players in two partnerships: North and 
 
 ## Chicago
 - A **Chicago** is four deals, and the deal moves one seat to the left each time.
-- **Vulnerability:** on deal 1 nobody is vulnerable; on deals 2 and 3 the dealer's side is; on deal 4 both sides are.
+- **Vulnerability:** on deal 1 nobody is vulnerable; on deals 2 and 3 the dealer's side is; on deal 4 both sides are. That is the default; the host may pick **never vulnerable** instead, and then every deal scores as not vulnerable (game 300, the smaller slam bonuses and penalties); the rest of Chicago stays the same.
 - **Game:** the trick points from bid tricks (not overtricks) add up for each side from deal to deal. The deal that takes a side to **100** or more is a game: **300**, or **500** if that side is vulnerable on that deal. A game by either side wipes out both sides' unfinished part-scores.
 - **A part-score on deal 4** that does not complete a game adds **100**. Part-scores on earlier deals earn nothing extra. The next Chicago starts clean.
 - Honours are not scored.

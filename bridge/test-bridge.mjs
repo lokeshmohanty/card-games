@@ -134,7 +134,8 @@ console.log("\nsetup and the deal");
 {
 	const g = game({ isHost: (id) => id === "p0" });
 	g.init({ seats: seatsOf(), seed: 4, match: 0, first: "p1" });
-	check("it opens on setup: one Chicago, and that is the only rule", v(g).phase === "setup" && JSON.stringify(v(g).house) === '{"rounds":1}');
+	check("it opens on setup: one Chicago, Chicago's vulnerability", v(g).phase === "setup" && JSON.stringify(v(g).house) === '{"rounds":1,"vul":"chicago"}');
+	check("the host may pick never vulnerable, and back; nothing else", g.apply({ action: { house: { vul: "never" } }, by: "p0" }) == null && v(g, "p3").house.vul === "never" && g.apply({ action: { house: { vul: "always" } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { vul: "chicago" } }, by: "p0" }) == null);
 	check("only the host sets the rules", g.apply({ action: { house: { rounds: 2 } }, by: "p2" }) === "the host sets the rules");
 	check("a number of Chicagos not offered is refused; so is an unknown rule", g.apply({ action: { house: { rounds: 4 } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { honours: true } }, by: "p0" }) === "no such rule" && g.apply({ action: { house: { scoring: "duplicate" } }, by: "p0" }) === "no such rule");
 	check("moves wait for the deal", g.apply({ action: P, by: "p1" }) === "wait for the deal");
@@ -654,6 +655,31 @@ console.log("\nthe bots play");
 	check("the declarer ruffs a loser in the short trump hand first", playFor(["As Ks Qs 4d 3d", "4s 5s 4h 5h 6h", "2s 7c 7h 8h 9h", "6s Kd 10h Jh Qh"], { level: 4, strain: "spades", declarer: 0, turn: 0, exposed: true, trickNo: 8 }, [], { rest: true }) === "3♦");
 }
 
+console.log("\nnever vulnerable (a host's option)");
+{
+	// The same four deals as Chicago above, with vulnerability off: every deal scores not vulnerable.
+	const g = table(null, { vul: "never" });
+	const seen = [];
+	const results = [
+		{ level: 2, strain: "spades", declarer: 0, won: 7, winner: 0 },
+		{ level: 4, strain: "hearts", declarer: 1, won: 9, winner: 1 },
+		{ level: 3, strain: "nt", declarer: 2, won: 6, winner: 3 }, // N–S 3NT down 3: 150, not 300
+		{ level: 1, strain: "clubs", declarer: 0, won: 6, winner: 0 },
+	];
+	for (const r of results) {
+		seen.push(v(g));
+		scoreDeal(g, r);
+		if (v(g).phase === "deal-over") g.apply({ action: { next: v(g).hand }, by: "p0" });
+	}
+	const w = v(g);
+	check("never vulnerable: nobody vulnerable on any deal, in the view and the history", seen.every((x) => JSON.stringify(x.vul) === "[false,false]") && w.history.every((h) => JSON.stringify(h.vul) === "[false,false]"));
+	check("deal 2: E–W 4♥ made is a game at 300, not 500: 420", w.history[1].points[1] === 420 && w.history[1].points[0] === 0, JSON.stringify(w.history[1].points));
+	check("deal 3: N–S 3NT down 3 undoubled: 150 to E–W, not 300", w.history[2].points[1] === 150, JSON.stringify(w.history[2].points));
+	check("deal 4: the fourth deal's part-score 100 still counts (Chicago otherwise unchanged)", w.history[3].points[0] === 20 + 100 || w.history[3].points[0] === 120, JSON.stringify(w.history[3].points));
+	check("the total: N–S 60 + 120, E–W 420 + 150", JSON.stringify(w.score) === "[180,570]" && w.phase === "over", JSON.stringify(w.score));
+	check("the result says never vulnerable", g.result()?.details?.some((d) => d.label === "Vulnerability" && d.value === "never"));
+}
+
 console.log("\nmany bot-only Chicagos");
 {
 	let finished = 0;
@@ -671,6 +697,7 @@ console.log("\nmany bot-only Chicagos");
 	for (let seed = 1; seed <= 200; seed++) runs.push({ seed, house: { rounds: 1 } });
 	for (let seed = 201; seed <= 230; seed++) runs.push({ seed, house: { rounds: 3 } });
 	for (let seed = 231; seed <= 260; seed++) runs.push({ seed, house: { rounds: 2 } });
+	for (let seed = 261; seed <= 300; seed++) runs.push({ seed, house: { rounds: 1, vul: "never" } });
 	for (const { seed, house } of runs) {
 		const g = game({ last: () => house });
 		g.init({ seats: seatsOf(true), seed: seed * 7919, match: 0 });
@@ -700,12 +727,12 @@ console.log("\nmany bot-only Chicagos");
 		slams += w.history.filter((h) => h.contract.level >= 6).length;
 		const sum = w.history.reduce((t, h) => [t[0] + h.points[0], t[1] + h.points[1]], [0, 0]);
 		if (w.history.length === house.rounds * 4 && sum[0] === w.score[0] && sum[1] === w.score[1] && r.scores.p0 === w.score[0] && r.scores.p1 === w.score[1]) totalsOk++;
-		if (w.history.every((h, k) => JSON.stringify(h.vul) === JSON.stringify(vulnerable(k % 4, h.dealer)))) vulOk++;
+		if (w.history.every((h, k) => JSON.stringify(h.vul) === JSON.stringify(house.vul === "never" ? [false, false] : vulnerable(k % 4, h.dealer)))) vulOk++;
 		if (w.history.every((h, k) => k === 0 || h.dealer === (w.history[k - 1].dealer + 1) % 4)) dealerOk++;
 		const want = w.score[0] === w.score[1] ? 1 : 2;
 		if (r.ranking.length !== want) errors++;
 	}
-	check(`${finished} of ${runs.length} matches finished (1, 2 and 3 Chicagos)`, finished === runs.length);
+	check(`${finished} of ${runs.length} matches finished (1, 2 and 3 Chicagos; never vulnerable)`, finished === runs.length);
 	check("no bot call or play was refused", refused === 0, `${refused}`);
 	check("no exception", errors === 0, `${errors}`);
 	check("turn() never names the dummy's own seat", dummyNamed === 0, `${dummyNamed}`);
@@ -752,11 +779,13 @@ console.log("\nthe rules: only the first time");
 	check("one person and three bots, nothing kept: straight into the auction, one Chicago", w.phase === "auction" && w.house.rounds === 1 && w.counts.every((n) => n === 13));
 	g = game({ last: () => ({ rounds: 3, scoring: "duplicate" }) }); // an old phone's kept "scoring" is dropped
 	g.init({ seats: seatsOf(true), seed: 1, match: 0 });
-	check("…with the rules last played on this device", v(g).phase === "auction" && JSON.stringify(v(g).house) === '{"rounds":3}');
+	check("…with the rules last played on this device", v(g).phase === "auction" && JSON.stringify(v(g).house) === '{"rounds":3,"vul":"chicago"}');
 	for (const [label, kept, want] of [
-		["junk", 42, { rounds: 1 }],
-		["rounds not offered", { rounds: 9 }, { rounds: 1 }],
-		["wrong types", { rounds: "2" }, { rounds: 1 }],
+		["junk", 42, { rounds: 1, vul: "chicago" }],
+		["rounds not offered", { rounds: 9 }, { rounds: 1, vul: "chicago" }],
+		["wrong types", { rounds: "2" }, { rounds: 1, vul: "chicago" }],
+		["never vulnerable", { rounds: 2, vul: "never" }, { rounds: 2, vul: "never" }],
+		["a vulnerability not offered", { rounds: 2, vul: "sometimes" }, { rounds: 2, vul: "chicago" }],
 	]) {
 		const k = game({ last: () => kept });
 		k.init({ seats: seatsOf(true), seed: 1, match: 0 });
@@ -784,9 +813,9 @@ console.log("\nthe rules: only the first time");
 		if (v(g).phase === "deal-over") g.apply({ action: { next: v(g).hand }, by: "p0" });
 	}
 	check("(the match is over: one Chicago)", v(g).phase === "over");
-	check("at the end, the next game is this one's rules", JSON.stringify(g.nextGame().house) === '{"rounds":1}');
+	check("at the end, the next game is this one's rules", JSON.stringify(g.nextGame().house) === '{"rounds":1,"vul":"chicago"}');
 	check("setNext refuses what is not offered", g.setNext({ rounds: 5 }) === "no such rule" && g.setNext({ scoring: "duplicate" }) === "no such rule" && g.setNext([]) === "no such rule");
-	check("setNext (CHANGE at the end) takes the number of Chicagos", g.setNext({ rounds: 3 }) == null && g.setNext({ rounds: 2 }) == null && JSON.stringify(g.nextGame().house) === '{"rounds":2}');
+	check("setNext (CHANGE at the end) takes the number of Chicagos and the vulnerability", g.setNext({ rounds: 3 }) == null && g.setNext({ rounds: 2 }) == null && g.setNext({ vul: "never" }) == null && JSON.stringify(g.nextGame().house) === '{"rounds":2,"vul":"never"}');
 	g.init({ seats: seatsOf(), seed: 2, match: 1, first: "p1" });
 	w = v(g);
 	check("PLAY AGAIN: straight into the auction with the rules picked at the end (four people too)", w.phase === "auction" && w.house.rounds === 2 && w.dealer === 1 && JSON.stringify(w.score) === "[0,0]" && w.history.length === 0);

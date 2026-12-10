@@ -15,7 +15,8 @@
 // typed clues show on every phone, which is what makes the game work for a
 // party that is not in one room). The guesser taps the picture they think it
 // is before the clock runs out. A wrong tap strikes that picture out and
-// costs five seconds.
+// costs five seconds — unless the host turned the penalty off (Lokesh,
+// 2026-12-10: `opts.penalty`, on by default): then it only strikes it out.
 //
 //   Right: the guesser scores 3 (4 if more than half the time is left),
 //   every clue-giver 1, and whoever typed the last clue before it 1 more.
@@ -105,21 +106,22 @@
 		return null;
 	}
 
-	const DEFAULT_OPTS = { cats: P.CATEGORIES.map((c) => c.id), secs: 45, turns: 2 };
+	const DEFAULT_OPTS = { cats: P.CATEGORIES.map((c) => c.id), secs: 45, turns: 2, penalty: true };
 	const isCat = (c) => P.CATEGORIES.some((x) => x.id === c);
 	/** The options from anything (kept on a phone, carried over): what is offered, the rest the defaults. */
 	function cleanOpts(o) {
 		const ok = o && typeof o === "object" && !Array.isArray(o);
 		const cats = ok && Array.isArray(o.cats) ? [...new Set(o.cats.filter(isCat))] : [];
-		return { cats: cats.length ? cats : [...DEFAULT_OPTS.cats], secs: ok && SECS.includes(o.secs) ? o.secs : DEFAULT_OPTS.secs, turns: ok && TURNS.includes(o.turns) ? o.turns : DEFAULT_OPTS.turns };
+		return { cats: cats.length ? cats : [...DEFAULT_OPTS.cats], secs: ok && SECS.includes(o.secs) ? o.secs : DEFAULT_OPTS.secs, turns: ok && TURNS.includes(o.turns) ? o.turns : DEFAULT_OPTS.turns, penalty: ok && typeof o.penalty === "boolean" ? o.penalty : DEFAULT_OPTS.penalty };
 	}
 	/** Why `o` is not a change of the options; null when it is. */
 	function optsProblem(o) {
 		if (!o || typeof o !== "object" || Array.isArray(o)) return "no such option";
-		for (const k of Object.keys(o)) if (!["cats", "secs", "turns"].includes(k)) return "no such option";
+		for (const k of Object.keys(o)) if (!["cats", "secs", "turns", "penalty"].includes(k)) return "no such option";
 		if (o.cats !== undefined && (!Array.isArray(o.cats) || !o.cats.length || !o.cats.every(isCat))) return "pick at least one category";
 		if (o.secs !== undefined && !SECS.includes(o.secs)) return "no such time";
 		if (o.turns !== undefined && !TURNS.includes(o.turns)) return "no such number";
+		if (o.penalty !== undefined && typeof o.penalty !== "boolean") return "no such option";
 		return null;
 	}
 	const withOpts = (base, o) => ({ ...base, ...o, cats: [...new Set(o.cats ?? base.cats)] });
@@ -255,7 +257,7 @@
 		function pick(i) {
 			if (s.choices[i] === s.item) return reveal(true);
 			s.struck.push(i);
-			s.deadline -= WRONG_MS;
+			if (s.opts.penalty !== false) s.deadline -= WRONG_MS;
 			if (s.deadline <= now()) reveal(false);
 		}
 

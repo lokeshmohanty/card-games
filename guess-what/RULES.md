@@ -6,7 +6,7 @@ Everyone sees a picture except the guesser, who has to work out what it is from 
 - Players take turns to be the **guesser**. Everyone guesses the same number of times.
 - In each round every other phone shows **the picture** and its name. The guesser's phone shows **nine pictures** from the same category, and one of them is the answer.
 - The others give **clues**. Say them out loud, or type them into the clue box so every phone sees them, which works even when you are not in the same room. A clue may not use the picture's name or any other name for it.
-- The guesser taps the picture they think it is. A wrong tap crosses that picture out and costs **5 seconds**.
+- The guesser taps the picture they think it is. A wrong tap crosses that picture out and costs **5 seconds** (unless the host picked no penalty: then it only crosses it out).
 - The round ends with the right tap, or when the clock runs out. Then everyone sees the answer.
 
 ## Scoring (every phone)
@@ -26,7 +26,8 @@ The host picks these before the first game only. **PLAY AGAIN** keeps them; at t
 The choices are:
 - the **categories**: Animals, Food, Things, Sport & play, Travel & places, Nature & sky;
 - the **seconds** a turn: 30, 45 or 60;
-- the **turns** each player has: 1, 2 or 3.
+- the **turns** each player has: 1, 2 or 3;
+- **a wrong tap**: 5 seconds off the clock (to begin with), or no penalty.
 
 Pictures don't repeat on this phone until every picture in the chosen categories has come up. Who guesses first goes round the table each new game.
 

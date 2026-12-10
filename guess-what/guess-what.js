@@ -581,9 +581,27 @@ function renderSetup() {
 	go.type = "button";
 	go.disabled = !host;
 	go.addEventListener("click", () => arcade.act({ start: true }));
-	panel.append(turns, go);
+	panel.append(turns, el("h3", "", "A WRONG TAP"), penaltyRow(o, host, (penalty) => arcade.act({ opts: { penalty } })), go);
 	sheet.append(panel);
 	stage.append(sheet);
+}
+
+/** A wrong tap: five seconds off the clock (the default), or no penalty. */
+function penaltyRow(o, enabled, pick) {
+	const r = el("div", "gw-opts");
+	r.setAttribute("role", "group");
+	r.setAttribute("aria-label", "A wrong tap");
+	for (const [on, text, label] of [[true, "−5 S", "A wrong tap costs five seconds"], [false, "NO PENALTY", "A wrong tap costs nothing"]]) {
+		const b = el("button", "gw-opt", text);
+		b.type = "button";
+		b.dataset.penalty = String(on);
+		b.setAttribute("aria-pressed", String(o.penalty !== false === on));
+		b.setAttribute("aria-label", label);
+		b.disabled = !enabled;
+		b.addEventListener("click", () => pick(on));
+		r.append(b);
+	}
+	return r;
 }
 
 // ------------------------------------------------------------ next game
@@ -592,7 +610,7 @@ let choosingNext = false;
 /** The options in a few words: "Animals, Food · 45 s · 2 turns each". */
 function optsWords(o) {
 	const cats = o.cats.length === GP.CATEGORIES.length ? "every category" : o.cats.map(catName).join(", ");
-	return `${cats} · ${o.secs} s · ${o.turns} turn${o.turns === 1 ? "" : "s"} each`;
+	return `${cats} · ${o.secs} s · ${o.turns} turn${o.turns === 1 ? "" : "s"} each${o.penalty === false ? " · no penalty" : ""}`;
 }
 /** The next game's options, as the host's own rules have them; null where there is none to change. */
 function nextGame() {
@@ -664,7 +682,7 @@ function renderNext() {
 		}
 		return r;
 	};
-	nextEl.replaceChildren(line, cats, row("Next game's seconds a turn", GR.SECS, "secs", "secs"), row("Next game's turns each", GR.TURNS, "turns", "turns"));
+	nextEl.replaceChildren(line, cats, row("Next game's seconds a turn", GR.SECS, "secs", "secs"), row("Next game's turns each", GR.TURNS, "turns", "turns"), penaltyRow(o, true, (penalty) => pickNext({ penalty })));
 }
 
 function render() {
