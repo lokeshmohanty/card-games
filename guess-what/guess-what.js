@@ -367,8 +367,11 @@ function picture(p, size) {
 	box.append(e, el("span", "nm", p.name));
 	return box;
 }
+// No <form>: the arcade's frame is sandbox="allow-scripts" (no allow-forms),
+// where a form never submits — no submit event by SEND or by Enter — so a
+// typed clue was never sent (2026-12-10). SEND's click and Enter send it.
 function sayBox() {
-	const form = el("form", "gw-say");
+	const row = el("div", "gw-say");
 	const input = el("input");
 	input.type = "text";
 	input.maxLength = GR.CLUE_MAX;
@@ -379,17 +382,22 @@ function sayBox() {
 	input.setAttribute("aria-label", "Your clue");
 	input.addEventListener("input", () => (draft = input.value));
 	const send = el("button", "gw-btn go", "SEND");
-	send.type = "submit";
-	form.append(input, send);
-	form.addEventListener("submit", (e) => {
-		e.preventDefault();
+	send.type = "button";
+	row.append(input, send);
+	const say = () => {
 		const text = input.value.trim();
 		if (!text) return;
 		arcade.act({ clue: text });
 		draft = "";
 		input.value = "";
+	};
+	send.addEventListener("click", say);
+	input.addEventListener("keydown", (e) => {
+		if (e.key !== "Enter" || e.isComposing) return;
+		e.preventDefault();
+		say();
 	});
-	return form;
+	return row;
 }
 function grid(interactive) {
 	const g = el("div", "gw-grid");
