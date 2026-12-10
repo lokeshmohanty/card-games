@@ -55,6 +55,11 @@
 // toward game"; pagat agrees, "there is no bonus for any part scores made in
 // earlier hands".) Honours are not scored.
 //
+// Vulnerability is Chicago's (deal 1 none, 2 and 3 the dealer's side, 4 both)
+// unless the host picks "never vulnerable" (`VULS`, Lokesh 2026-12-10): then
+// every deal scores as not vulnerable; the four deals, part-scores and the
+// fourth deal's 100 stay as they are.
+//
 // The match is one Chicago, or the host picks 2 or 3 (`ROUNDS`). The higher
 // total wins; equal totals are a draw. The deal moves on every game, and the
 // first dealer is `first` (docs/sdk-v2.md "Who starts": the dealer calls
@@ -91,6 +96,8 @@
 	const SEAT_MARKS = ["N", "E", "S", "W"];
 	const SIDE_NAMES = ["North–South", "East–West"];
 	const ROUNDS = [1, 2, 3];
+	/** Vulnerability (a host's option, Lokesh 2026-12-10): Chicago's rotation, or nobody ever vulnerable. */
+	const VULS = ["chicago", "never"];
 	const DEALS = 4; // a Chicago
 	const LOG = 16;
 
@@ -238,16 +245,16 @@
 	/** High cards and a point a card beyond four in a suit. */
 	const totalPoints = (hand) => hcp(hand) + lengths(hand).reduce((t, n) => t + Math.max(0, n - 4), 0);
 
-	const DEFAULT_HOUSE = { rounds: 1 };
-	/** The rules from anything (kept on a phone, carried over): a number of Chicagos offered, else the default. */
+	const DEFAULT_HOUSE = { rounds: 1, vul: "chicago" };
+	/** The rules from anything (kept on a phone, carried over): a number of Chicagos and a vulnerability offered, else the defaults. */
 	function cleanHouse(h) {
 		const ok = h && typeof h === "object" && !Array.isArray(h);
-		return { rounds: ok && ROUNDS.includes(h.rounds) ? h.rounds : DEFAULT_HOUSE.rounds };
+		return { rounds: ok && ROUNDS.includes(h.rounds) ? h.rounds : DEFAULT_HOUSE.rounds, vul: ok && VULS.includes(h.vul) ? h.vul : DEFAULT_HOUSE.vul };
 	}
 	/** Why `patch` is not a change of the rules; null when it is. */
 	function houseProblem(patch) {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) return "no such rule";
-		for (const [k, v] of Object.entries(patch)) if (!(k === "rounds" && ROUNDS.includes(v))) return "no such rule";
+		for (const [k, v] of Object.entries(patch)) if (!((k === "rounds" && ROUNDS.includes(v)) || (k === "vul" && VULS.includes(v)))) return "no such rule";
 		return null;
 	}
 
@@ -272,7 +279,9 @@
 		}
 
 		const inRound = () => s.deal % DEALS;
-		const vul = () => vulnerable(inRound(), s.dealer);
+		/** Who is vulnerable on deal k of this Chicago: Chicago's rotation, or nobody with vulnerability off. */
+		const vulOn = (k) => (s.house.vul === "never" ? [false, false] : vulnerable(k, s.dealer));
+		const vul = () => vulOn(inRound());
 
 		/** A new deal by `s.dealer`: shuffle, thirteen each, the auction from the dealer. */
 		function newDeal() {
@@ -1400,7 +1409,7 @@
 					round: Math.floor(cur / DEALS) + 1,
 					inRound: (cur % DEALS) + 1,
 					deals: s.house.rounds * DEALS,
-					vul: vulnerable(cur % DEALS, s.dealer),
+					vul: vulOn(cur % DEALS),
 					turn: s.turn,
 					actor,
 					cards: you >= 0 ? [...s.hands[you]] : [],
@@ -1453,6 +1462,7 @@
 						{ label: SIDE_NAMES[0], value: s.score[0] },
 						{ label: SIDE_NAMES[1], value: s.score[1] },
 						{ label: "Chicagos", value: s.house.rounds },
+						{ label: "Vulnerability", value: s.house.vul === "never" ? "never" : "Chicago" },
 					],
 				};
 			},
@@ -1506,6 +1516,7 @@
 		SEAT_MARKS,
 		SIDE_NAMES,
 		ROUNDS,
+		VULS,
 		DEALS,
 		suitOf,
 		rankOf,

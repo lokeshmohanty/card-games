@@ -892,18 +892,37 @@ function roundsPicker(current, enabled, pick) {
 	}
 	return goals;
 }
+/** Vulnerability: Chicago's rotation, or never vulnerable. */
+function vulPicker(current, enabled, pick) {
+	const row = el("div", "br-goals");
+	row.setAttribute("role", "group");
+	row.setAttribute("aria-label", "Vulnerability");
+	row.append(el("span", "", "Vulnerable:"));
+	for (const [vul, label] of [["chicago", "CHICAGO"], ["never", "NEVER"]]) {
+		const b = el("button", "br-goal", label);
+		b.type = "button";
+		b.dataset.vul = vul;
+		b.setAttribute("aria-pressed", String(current === vul));
+		b.disabled = !enabled;
+		b.style.padding = "0 10px";
+		b.style.fontSize = "0.85rem";
+		b.addEventListener("click", () => pick(vul));
+		row.append(b);
+	}
+	return row;
+}
 function renderSetup() {
 	if (view.phase !== "setup") return closeSheet();
 	const host = amHost();
 	closeSheet();
 	sheet = el("div", "br-sheet");
 	const panel = el("div", "br-panel");
-	panel.append(el("h2", "", "Bridge"), el("p", "", "North and South play against East and West. Chicago scoring: four deals, the vulnerability changing each deal."));
+	panel.append(el("h2", "", "Bridge"), el("p", "", view.house.vul === "never" ? "North and South play against East and West. Chicago scoring: four deals, nobody vulnerable." : "North and South play against East and West. Chicago scoring: four deals, the vulnerability changing each deal."));
 	const go = el("button", "br-btn go", host ? "DEAL" : "WAITING FOR THE HOST");
 	go.type = "button";
 	go.disabled = !host;
 	go.addEventListener("click", () => arcade.act({ start: true }));
-	panel.append(roundsPicker(view.house.rounds, host, (g) => arcade.act({ house: { rounds: g } })), go);
+	panel.append(roundsPicker(view.house.rounds, host, (g) => arcade.act({ house: { rounds: g } })), vulPicker(view.house.vul, host, (vul) => arcade.act({ house: { vul } })), go);
 	sheet.append(panel);
 	stage.append(sheet);
 }
@@ -911,7 +930,7 @@ function renderSetup() {
 // ------------------------------------------------------------ next game
 
 let choosingNext = false;
-const houseWords = (h) => `${h.rounds} Chicago${h.rounds === 1 ? "" : "s"} (${h.rounds * 4} deals)`;
+const houseWords = (h) => `${h.rounds} Chicago${h.rounds === 1 ? "" : "s"} (${h.rounds * 4} deals)${h.vul === "never" ? ", never vulnerable" : ""}`;
 /** The next game's rules, as the host's own rules have them; null where there is none to change. */
 function nextGame() {
 	if (!view || view.phase !== "over" || !amHost()) return null;
@@ -953,7 +972,7 @@ function renderNext() {
 	const line = el("div", "br-next-line");
 	line.append(what, change);
 	if (!choosingNext) return void nextEl.replaceChildren(line);
-	nextEl.replaceChildren(line, roundsPicker(n.house.rounds, true, (g) => pickNext({ rounds: g })));
+	nextEl.replaceChildren(line, roundsPicker(n.house.rounds, true, (g) => pickNext({ rounds: g })), vulPicker(n.house.vul, true, (vul) => pickNext({ vul })));
 }
 
 function render() {
