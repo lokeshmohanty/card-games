@@ -29,13 +29,14 @@
 // this phone's view (the host still decides). SORT and LAST TRICK sit in the
 // table's bottom corners; a tap on the trick also shows the last one.
 //
-// The seventh card (Lokesh, 2026-12-08): the bidder picks the trump by
+// The seventh card (Lokesh, 2026-12-08; a house rule, on unless the host
+// turns it off, 2026-12-10): the bidder picks the trump by
 // tapping a card to lay aside, or SEVENTH CARD under the hand; then the
 // trump is hidden from the bidder too: the badge shows a face-down card for
 // everyone, and the bidder holds the seventh card face down (-1 in the view).
 
 //
-// The rules (the pair, the hands to win) are asked only before the first
+// The rules (the pair, the seventh card, the hands to win) are asked only before the first
 // game (Lokesh, 2026-11-23, as Ludo): PLAY AGAIN deals straight away with
 // them; at the end the host's phone says "Next game: … · CHANGE"; and they are
 // kept on the host's phone ("house" in the game's storage), so a one-tap
@@ -340,7 +341,7 @@ function renderStatus() {
 		sub = v.high ? `Highest: ${v.high} by ${nameOf(v.highBy)}` : "Bids from 16 to 28";
 	} else if (v.phase === "trump") {
 		main = myTurn() ? (sharing() ? `${seatName(v.you).toUpperCase()}: PICK THE TRUMP` : "PICK THE TRUMP") : `${nameOf(v.bidder)} picks the trump`;
-		sub = myTurn() ? "Tap a card to lay it aside, or take the SEVENTH CARD" : "It stays hidden until someone asks";
+		sub = myTurn() ? (v.house.seventh === false ? "Tap a card to lay it aside" : "Tap a card to lay it aside, or take the SEVENTH CARD") : "It stays hidden until someone asks";
 	} else if (v.phase === "play") {
 		if (myTurn()) main = v.mustTrump === v.you ? (sharing() ? `${seatName(v.you).toUpperCase()}: PLAY A TRUMP` : "PLAY A TRUMP") : yours("TURN");
 		else main = `${nameOf(v.turn)} to play`;
@@ -662,7 +663,7 @@ function renderBar() {
 		}
 		return;
 	}
-	if (v.phase === "trump" && myTurn()) {
+	if (v.phase === "trump" && myTurn() && v.house.seventh !== false) {
 		// The seventh card: the trump laid aside unseen after the second four.
 		const b = el("button", "tn-btn go", "SEVENTH CARD");
 		b.type = "button";
@@ -774,6 +775,19 @@ function closeSheet() {
 	sheet?.remove();
 	sheet = null;
 }
+/** An on/off house rule: its name, a line saying what it does, ON or OFF; the host's to flip. */
+function ruleSwitch(rule, name, what, on, enabled, flip) {
+	const b = el("button", "tn-opt");
+	b.type = "button";
+	b.dataset.rule = rule;
+	b.setAttribute("aria-pressed", String(on));
+	const t = el("span", "t");
+	t.append(el("b", "", name), el("small", "", what));
+	b.append(t, el("span", "sw", on ? "ON" : "OFF"));
+	b.disabled = !enabled;
+	b.addEventListener("click", flip);
+	return b;
+}
 function renderSetup() {
 	if (view.phase !== "setup") return closeSheet();
 	const host = amHost();
@@ -781,15 +795,8 @@ function renderSetup() {
 	sheet = el("div", "tn-sheet");
 	const panel = el("div", "tn-panel");
 	panel.append(el("h2", "", "29"), el("p", "", "Seats 1 and 3 play against seats 2 and 4. Bid 16 to 28 for your side; the bidder picks a hidden trump."));
-	const pair = el("button", "tn-opt");
-	pair.type = "button";
-	pair.dataset.rule = "pair";
-	pair.setAttribute("aria-pressed", String(view.house.pair));
-	const t = el("span", "t");
-	t.append(el("b", "", "The pair"), el("small", "", "K and Q of trump, shown once it is out: the bid moves by 4."));
-	pair.append(t, el("span", "sw", view.house.pair ? "ON" : "OFF"));
-	pair.disabled = !host;
-	pair.addEventListener("click", () => arcade.act({ house: { pair: !view.house.pair } }));
+	const pair = ruleSwitch("pair", "The pair", "K and Q of trump, shown once it is out: the bid moves by 4.", view.house.pair, host, () => arcade.act({ house: { pair: !view.house.pair } }));
+	const seventh = ruleSwitch("seventh", "The seventh card", "The bidder may take their seventh card, unseen, as the trump.", view.house.seventh, host, () => arcade.act({ house: { seventh: !view.house.seventh } }));
 	const goals = el("div", "tn-goals");
 	goals.append(el("span", "", "Hands to win:"));
 	for (const g of TN.GOALS) {
@@ -805,7 +812,7 @@ function renderSetup() {
 	go.type = "button";
 	go.disabled = !host;
 	go.addEventListener("click", () => arcade.act({ start: true }));
-	panel.append(pair, goals, go);
+	panel.append(pair, seventh, goals, go);
 	sheet.append(panel);
 	stage.append(sheet);
 }
@@ -813,7 +820,7 @@ function renderSetup() {
 // ------------------------------------------------------------ next game
 
 let choosingNext = false;
-const houseWords = (h) => `first to ${h.goal} hand${h.goal === 1 ? "" : "s"}, pair rule ${h.pair ? "on" : "off"}`;
+const houseWords = (h) => `first to ${h.goal} hand${h.goal === 1 ? "" : "s"}, pair rule ${h.pair ? "on" : "off"}${h.seventh === false ? ", no seventh card" : ""}`;
 /** The next game's rules, as the host's own rules have them; null where there is none to change. */
 function nextGame() {
 	if (!view || view.phase !== "over" || !amHost()) return null;
@@ -855,14 +862,8 @@ function renderNext() {
 	const line = el("div", "tn-next-line");
 	line.append(what, change);
 	if (!choosingNext) return void nextEl.replaceChildren(line);
-	const pair = el("button", "tn-opt");
-	pair.type = "button";
-	pair.dataset.rule = "pair";
-	pair.setAttribute("aria-pressed", String(n.house.pair));
-	const t = el("span", "t");
-	t.append(el("b", "", "The pair"), el("small", "", "K and Q of trump move the bid by 4."));
-	pair.append(t, el("span", "sw", n.house.pair ? "ON" : "OFF"));
-	pair.addEventListener("click", () => pickNext({ pair: !n.house.pair }));
+	const pair = ruleSwitch("pair", "The pair", "K and Q of trump move the bid by 4.", n.house.pair, true, () => pickNext({ pair: !n.house.pair }));
+	const seventh = ruleSwitch("seventh", "The seventh card", "The bidder may take it, unseen, as the trump.", n.house.seventh, true, () => pickNext({ seventh: !n.house.seventh }));
 	const goals = el("div", "tn-goals");
 	goals.setAttribute("role", "group");
 	goals.setAttribute("aria-label", "Next game's hands to win");
@@ -875,7 +876,7 @@ function renderNext() {
 		b.addEventListener("click", () => pickNext({ goal: g }));
 		goals.append(b);
 	}
-	nextEl.replaceChildren(line, pair, goals);
+	nextEl.replaceChildren(line, pair, seventh, goals);
 }
 
 function render() {

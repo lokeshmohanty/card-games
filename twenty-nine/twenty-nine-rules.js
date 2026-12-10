@@ -37,7 +37,8 @@
 // person with three bots deals straight away with the rules last played on
 // the host's phone (`last()`), or the defaults.
 //
-// The seventh card (Lokesh, 2026-12-08; always offered): instead of laying a
+// The seventh card (Lokesh, 2026-12-08; on unless the host turns it off,
+// 2026-12-10 — off, SEVENTH CARD is not offered): instead of laying a
 // card aside, the bidder may choose SEVENTH CARD. After the second four are
 // dealt, the bidder's seventh card (the third of their second four) is laid
 // aside face down unseen, by the bidder too: its suit is the trump. From
@@ -97,16 +98,17 @@
 		return best.seat;
 	}
 
-	const DEFAULT_HOUSE = { pair: true, goal: 3 };
-	/** The rules from anything (kept on a phone, carried over): the pair on or off, a target offered; the rest the defaults. */
+	const DEFAULT_HOUSE = { pair: true, goal: 3, seventh: true };
+	/** The rules from anything (kept on a phone, carried over): the pair and the seventh card on or off, a target offered; the rest the defaults. */
 	function cleanHouse(h) {
 		const ok = h && typeof h === "object" && !Array.isArray(h);
-		return { pair: ok && typeof h.pair === "boolean" ? h.pair : DEFAULT_HOUSE.pair, goal: ok && GOALS.includes(h.goal) ? h.goal : DEFAULT_HOUSE.goal };
+		const flag = (k) => (ok && typeof h[k] === "boolean" ? h[k] : DEFAULT_HOUSE[k]);
+		return { pair: flag("pair"), goal: ok && GOALS.includes(h.goal) ? h.goal : DEFAULT_HOUSE.goal, seventh: flag("seventh") };
 	}
 	/** Why `patch` is not a change of the rules; null when it is. */
 	function houseProblem(patch) {
 		if (!patch || typeof patch !== "object" || Array.isArray(patch)) return "no such rule";
-		for (const [k, v] of Object.entries(patch)) if (!((k === "pair" && typeof v === "boolean") || (k === "goal" && GOALS.includes(v)))) return "no such rule";
+		for (const [k, v] of Object.entries(patch)) if (!(((k === "pair" || k === "seventh") && typeof v === "boolean") || (k === "goal" && GOALS.includes(v)))) return "no such rule";
 		return null;
 	}
 
@@ -272,6 +274,7 @@
 			if (s.phase === "trump") {
 				if (me !== s.bidder) return "the bidder is picking the trump";
 				if (a.seventh === true) {
+					if (!s.house.seventh) return "the seventh card is off at this table";
 					// The seventh card: dealt, then laid aside unseen, the bidder's
 					// seventh card (the third of their second four).
 					deal4(s.stock);
@@ -359,9 +362,10 @@
 			const { suit } = estimate(s.hands[i]);
 			const mine = s.hands[i].filter((c) => suitOf(c) === suit);
 			// No clear suit (four suits, or two small cards of one): leave it to the seventh card.
-			if (mine.length < 2 || (mine.length === 2 && !mine.some((c) => order(c) <= 1))) return { seventh: true };
+			if (s.house.seventh && (mine.length < 2 || (mine.length === 2 && !mine.some((c) => order(c) <= 1)))) return { seventh: true };
 			// Lay aside the weakest card of the suit: it comes back when shown.
-			return { trump: mine.reduce((a, b) => (order(b) > order(a) ? b : a)) };
+			const pool = mine.length ? mine : s.hands[i];
+			return { trump: pool.reduce((a, b) => (order(b) > order(a) ? b : a)) };
 		}
 		/** The trump as this seat knows it: the bidder (unless it is the seventh card), everyone once shown. */
 		const knownTrump = (i) => (s.revealed || (i === s.bidder && !s.seventh) ? s.trump : null);
@@ -589,6 +593,7 @@
 						{ label: "Hands played", value: s.history.length },
 						{ label: "Bids made", value: s.history.filter((h) => h.made).length },
 						{ label: "Pair rule", value: s.house.pair ? "on" : "off" },
+						{ label: "Seventh card", value: s.house.seventh ? "on" : "off" },
 					],
 				};
 			},
