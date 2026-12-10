@@ -439,5 +439,17 @@ console.log("\nthe page: cards are opaque at rest");
 	check("no card is see-through at rest (dimmed by a filter or a tint instead)", css.length > 1000 && !see.length, see.join(" | "));
 }
 
+console.log("\nthe page: a typed clue is sent without a form");
+{
+	// 2026-12-10: the arcade runs a game in a sandbox="allow-scripts" frame
+	// (no allow-forms), where a form never submits — no submit event, by SEND
+	// or by Enter — so a person's typed clue was never sent. SEND's click and
+	// the field's Enter send it instead.
+	const src = readFileSync(new URL("./guess-what.js", import.meta.url), "utf8");
+	const box = src.slice(src.indexOf("function sayBox()"), src.indexOf("function grid("));
+	check("the clue box is no form and listens for no submit", box.length > 100 && !/el\("form"|"submit"/.test(box), box.match(/el\("form"[^;]*|[^\n]*"submit"[^\n]*/g)?.join(" | "));
+	check("…SEND's click and Enter in the field send the clue", /send\.addEventListener\("click"/.test(box) && /input\.addEventListener\("keydown"[\s\S]*"Enter"/.test(box));
+}
+
 console.log(failures ? `\n${failures} failing` : "\nall passing");
 process.exit(failures ? 1 : 0);
