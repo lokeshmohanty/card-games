@@ -49,6 +49,17 @@
 // first in a game's first deal (docs/sdk-v2.md "Who starts"), so the dealer
 // sits just before them.
 //
+// Bot levels, `game({ level })` or the platform's `init({ opts: { botLevel } })`
+// (easy | medium | hard, medium unless told; kept in the state for an heir).
+// Easy takes the pile's top card only for a big gain and not always, throws
+// a poor card now and then, and is slow to declare. Medium is the bot
+// described in the bot section. Hard counts what is still to be had (two of
+// each face, less those it holds or saw thrown) when it keeps a card, keeps
+// clear of what the next player is collecting (and sees what they threw), takes
+// a useful pile card sooner, throws its dear cards as the deal goes on, and
+// drops a hand that cannot make its pure sequence cheaply. bench-rummy.mjs
+// plays one level against another.
+//
 // ## Cards
 //
 // A card is a number 0–107, the same in every view, so a page can drag it:
@@ -94,6 +105,7 @@
 	const MIN_SEATS = 2;
 	const MAX_SEATS = 6;
 	const LOG = 16;
+	const LEVELS = ["easy", "medium", "hard"];
 
 	const isPrinted = (id) => id >= PRINTED;
 	const suitOf = (id) => (isPrinted(id) ? null : SUITS[((id % PACK) / 13) | 0]);
@@ -448,8 +460,15 @@
 	 * player may set the rules and deal. `last()`: the rules last played on
 	 * the host's phone, or null (the page keeps them in the game's storage).
 	 */
-	function game({ isHost = () => true, last = () => null } = {}) {
+	function game({ isHost = () => true, last = () => null, level = "medium" } = {}) {
 		let s = null;
+
+		/** The bots' level: in the state (an heir plays as the host did), one for all or one per seat; medium when unset. */
+		const levelOf = (i) => {
+			const lv = s?.level ?? "medium";
+			const l = Array.isArray(lv) ? lv[i] : lv;
+			return LEVELS.includes(l) ? l : "medium";
+		};
 
 		const seatOf = (id) => s.seats.indexOf(id);
 		const N = () => s.seats.length;
@@ -517,6 +536,7 @@
 			s.took = null;
 			s.hasDrawn = s.seats.map(() => false);
 			s.taken = s.seats.map(() => []);
+			s.discards = s.seats.map(() => []); // what each seat has thrown this deal (public), for the bots
 			s.penalty = s.seats.map(() => 0);
 			s.wrong = [];
 			s.winner = -1;
@@ -651,6 +671,7 @@
 				if (!Number.isInteger(id) || !s.hands[me].includes(id)) return "that card is not in your hand";
 				s.hands[me].splice(s.hands[me].indexOf(id), 1);
 				s.pile.push(id);
+				(s.discards ??= s.seats.map(() => []))[me].push(id);
 				fixGroups(me);
 				event({ kind: "discard", seat: me, card: id });
 				passTurn(me);
@@ -691,8 +712,8 @@
 		// ------------------------------------------------------------ the bot
 
 		/** A bot's number in [0, 1) for this moment: the same each time it is asked, different every turn. */
-		function chance(i) {
-			let h = (s.rng ^ Math.imul(s.deal + 1, 0x9e3779b1) ^ Math.imul(s.turns + 7, 0x85ebca6b) ^ Math.imul(i + 3, 0xc2b2ae35)) >>> 0;
+		function chance(i, salt = 0) {
+			let h = (s.rng ^ Math.imul(s.deal + 1, 0x9e3779b1) ^ Math.imul(s.turns + 7, 0x85ebca6b) ^ Math.imul(i + 3, 0xc2b2ae35) ^ (salt ? Math.imul(salt + 1, 0x27d4eb2f) : 0)) >>> 0;
 			h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
 			h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
 			return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
@@ -738,42 +759,94 @@
 			}
 			return null;
 		}
+		/** How many of `c`'s face are in sight of seat `i`'s eyes: its hand and the pile (a card on the pile is out of the game for melds unless taken). */
+		const sightOf = (hand, face) => hand.filter((o) => faceOf(o) === face).length + s.pile.filter((o) => faceOf(o) === face).length;
+		/**
+		 * The hard bot's `ties`: each card that might make a meld with `c` counts
+		 * by how many of the cards that would complete it are still to be had
+		 * (two of each face in the game, less those it holds or has seen thrown).
+		 */
+		function tiesLive(c, rest) {
+			if (isJoker(c, s.wild)) return 0;
+			const face = (suit, r) => SUITS.indexOf(suit) * 13 + ((r + 13) % 13); // the first pack's card of that suit and rank
+			const left = (suit, r) => Math.max(0, 2 - sightOf(rest, face(suit, r)));
+			let t = 0;
+			for (const o of rest) {
+				if (isJoker(o, s.wild) || faceOf(o) === faceOf(c)) continue;
+				let avail = 0;
+				if (o % 13 === c % 13) {
+					for (const x of SUITS) if (x !== suitOf(c) && x !== suitOf(o)) avail += left(x, c % 13);
+				} else if (suitOf(o) === suitOf(c)) {
+					const lo = Math.min(o % 13, c % 13);
+					const hi = Math.max(o % 13, c % 13);
+					const d = hi - lo;
+					if (d === 1) avail = left(suitOf(c), lo - 1) + left(suitOf(c), hi + 1);
+					else if (d === 2) avail = left(suitOf(c), lo + 1);
+					else if (13 - d === 1) avail = left(suitOf(c), hi + 1) + left(suitOf(c), lo - 1);
+					else continue;
+				} else continue;
+				t += Math.min(1, avail / 2);
+			}
+			return t;
+		}
+		/** Whether the next player has thrown a card near `c` (they do not want its neighbours: it is safe to give them). */
+		function safeFor(c, i) {
+			const nx = nextWhere(i, inDeal);
+			if (nx < 0 || isJoker(c, s.wild)) return 0;
+			return (s.discards?.[nx] ?? []).some((o) => !isJoker(o, s.wild) && (o % 13 === c % 13 || (suitOf(o) === suitOf(c) && Math.abs((o % 13) - (c % 13)) <= 1))) ? 1 : 0;
+		}
 		/** The best card to throw from a fourteen-card hand, and how good the thirteen left are. */
 		function bestDiscard(i, hand, keep = null) {
+			const lv = levelOf(i);
 			let pool = faces(hand).filter((c) => c !== keep && !isJoker(c, s.wild));
 			if (!pool.length) pool = faces(hand).filter((c) => c !== keep);
 			if (!pool.length) pool = [...hand];
 			let best = null;
+			const scored = [];
 			for (const c of pool) {
 				const rest = [...hand];
 				rest.splice(rest.indexOf(c), 1);
 				const w = worth(rest);
-				const key = w + ties(c, rest) * 1.5 + feeds(c, i) * 3 - valueOf(c, s.wild) * 0.05;
+				let key;
+				if (lv === "hard") key = w + tiesLive(c, rest) * 1.5 + feeds(c, i) * 6 - safeFor(c, i) * 1 - valueOf(c, s.wild) * (0.05 + 0.8 * Math.min(1, s.turns / 30)); // later in the deal the dear cards go first: someone may declare
+				else if (lv === "easy") key = w + ties(c, rest) * 0.5 - valueOf(c, s.wild) * 0.05;
+				else key = w + ties(c, rest) * 1.5 + feeds(c, i) * 3 - valueOf(c, s.wild) * 0.05;
+				scored.push({ card: c, key, worth: w });
 				if (!best || key < best.key) best = { card: c, key, worth: w };
+			}
+			// A careless player now and then throws the second-best, or something dear.
+			if (lv === "easy" && scored.length > 1 && chance(i, 3) < 0.25) {
+				const rest = scored.filter((x) => x !== best);
+				return rest[Math.floor(chance(i, 4) * rest.length)];
 			}
 			return best;
 		}
 		function botMove(i) {
 			if (s.phase !== "play" || i !== s.turn || !inDeal(i)) return null;
+			const lv = levelOf(i);
 			const hand = s.hands[i];
 			if (!s.drawn) {
 				// A drop now and then, before the first draw, with a hand far from anything.
 				if (!s.hasDrawn[i] && (s.house.mode !== "pool" || s.totals[i] + FIRST_DROP < limit())) {
 					const sv = solver(hand, s.wild);
 					const jokers = hand.filter((c) => isJoker(c, s.wild)).length;
-					if (!jokers && sv.cost(1, 0) === Infinity && sv.cost(0, 0) >= 50 && chance(i) < 0.5) return { drop: true };
+					// The hard bot counts the cost: a hand that cannot make its pure sequence cheaply is not worth playing (20 now, against the count it would be left with).
+					if (lv === "hard" ? !jokers && sv.cost(1, 0) > 30 && sv.cost(0, 0) >= 30 : !jokers && sv.cost(1, 0) === Infinity && sv.cost(0, 0) >= 50 && chance(i) < 0.5) return { drop: true };
 				}
-				if (canTake()) {
+				// The pile's top card: for a worse hand's sake only when it helps enough (a beginner is slow to see it).
+				if (canTake() && !(lv === "easy" && chance(i, 1) < 0.35)) {
 					const t = top();
 					const more = [...hand, t];
 					if (botDeclare(more)) return { draw: "pile" };
 					const after = bestDiscard(i, more, t);
-					if (after && after.worth <= worth(hand) - 3) return { draw: "pile" };
+					const need = lv === "easy" ? 6 : lv === "hard" ? 2 : 3;
+					if (after && after.worth <= worth(hand) - need) return { draw: "pile" };
 				}
 				return { draw: "stock" };
 			}
 			const d = botDeclare(hand);
-			if (d) return d;
+			// Slow to declare: now and then a beginner plays one more turn first.
+			if (d && !(lv === "easy" && chance(i, 2) < 0.3)) return d;
 			return { discard: bestDiscard(i, hand, s.took).card };
 		}
 
@@ -808,7 +881,11 @@
 		}
 
 		return {
-			init({ seats, seed, match, first }) {
+			init({ seats, seed, match, first, opts }) {
+				// The bot level: the player's choice for the match (the platform's opts.botLevel), else the
+				// level already in the state (an heir restored from a snapshot, then a rematch), else the one the game was made with.
+				const okLevel = (v) => (LEVELS.includes(v) || Array.isArray(v) ? v : undefined);
+				const lv = (opts && LEVELS.includes(opts.botLevel) ? opts.botLevel : undefined) ?? okLevel(s?.level) ?? okLevel(level) ?? "medium";
 				const ids = seats.map((p) => p.id);
 				// Who starts (docs/sdk-v2.md): `first` plays first, so the dealer
 				// sits before them; from an older shell, the deal moves on one
@@ -835,6 +912,7 @@
 				const straight = fits && (prev ? (match ?? 0) > 0 : people === 1);
 				s = {
 					match: (match ?? 0) + 1,
+					level: Array.isArray(lv) ? [...lv] : lv,
 					phase: "setup",
 					house: cleanHouse(saved),
 					next: null, // the rules picked at the end for PLAY AGAIN (setNext)
@@ -1045,6 +1123,6 @@
 
 	globalThis.rummyRules = {
 		SUITS, SUIT_NAMES, SUIT_MARKS, RANKS, VALUES, PRINTED, CARDS, HAND, FIRST_DROP, MIDDLE_DROP, FULL_COUNT, POOL, MODES, MODE_NAMES, LIMITS, JOKERS, matchName, MIN_SEATS, MAX_SEATS, DEFAULT_HOUSE,
-		cleanHouse, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, rng, fitsRun, fitsSet, classify, orderGroup, declaration, solver, count, findDeclaration, game,
+		LEVELS, cleanHouse, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, rng, fitsRun, fitsSet, classify, orderGroup, declaration, solver, count, findDeclaration, game,
 	};
 })();

@@ -28,6 +28,10 @@
 // Bots play both parts: as clue-givers they type the picture's own clues
 // (guess-what-pictures.js) at a person's pace; as guesser they pick once a
 // clue or two is in, more surely the more clues there are.
+// Their level (easy | medium | hard, medium unless told: `game({ level })` or the
+// platform's `init({ opts: { botLevel } })`, kept in the state) sets how fast they
+// type clues and pick, and how surely a pick is right: easy is slow and
+// often wrong, hard quick and right once a clue or two is in.
 //
 // ## One phone (people on the host's phone)
 //
@@ -67,6 +71,7 @@
 	const SECS = [30, 45, 60];
 	const TURNS = [1, 2, 3];
 	const READY_MS = 4000;
+	const LEVELS = ["easy", "medium", "hard"];
 	const REVEAL_MS = 4500;
 	const TALLY_MS = 5000;
 	const WRONG_MS = 5000;
@@ -133,8 +138,11 @@
 	 * `last()`: the options last played on the host's phone, or null (the page
 	 * keeps them in the game's storage).
 	 */
-	function game({ now = () => Date.now(), seen: seenIn = [], isHost = () => true, last = () => null } = {}) {
+	function game({ now = () => Date.now(), seen: seenIn = [], isHost = () => true, last = () => null, level = "medium" } = {}) {
 		let s = null;
+		/** The bots' level (in the state, so an heir plays as the host did): how fast they clue and pick, and how sure a pick is. */
+		const levelOf = () => (LEVELS.includes(s?.level) ? s.level : "medium");
+		const PACE = { easy: 1.4, medium: 1, hard: 0.75 };
 		let seen = new Set(Array.isArray(seenIn) ? seenIn : []);
 
 		const seatOf = (id) => s.seats.indexOf(id);
@@ -209,13 +217,14 @@
 				[clues[i], clues[j]] = [clues[j], clues[i]];
 			}
 			if (givers.length) {
-				let t = 2500 + r.int(2000);
+				const pace = PACE[levelOf()];
+				let t = (2500 + r.int(2000)) * pace;
 				clues.forEach((text, k) => {
 					s.plan.push({ at: t, kind: "clue", by: givers[k % givers.length], text });
-					t += 4500 + r.int(3000);
+					t += (4500 + r.int(3000)) * pace;
 				});
 			}
-			if (s.bots[s.guesser] && !s.local[s.guesser]) s.plan.push({ at: 6000 + r.int(2500), kind: "pick" });
+			if (s.bots[s.guesser] && !s.local[s.guesser]) s.plan.push({ at: (6000 + r.int(2500)) * PACE[levelOf()], kind: "pick" });
 			s.plan.sort((a, b) => a.at - b.at);
 			s.rng = r.state();
 		}
@@ -271,7 +280,8 @@
 					if (e.kind === "clue" && !s.gone[e.by]) addClue(e.by, e.text);
 					if (e.kind === "pick") {
 						const r = rng(s.rng);
-						const sure = s.clues.length ? Math.min(0.92, 0.3 + 0.22 * s.clues.length) : 0.12;
+						const lv = levelOf();
+						const sure = !s.clues.length ? { easy: 0.08, medium: 0.12, hard: 0.2 }[lv] : lv === "easy" ? Math.min(0.75, 0.12 + 0.17 * s.clues.length) : lv === "hard" ? Math.min(0.97, 0.5 + 0.22 * s.clues.length) : Math.min(0.92, 0.3 + 0.22 * s.clues.length);
 						const open = s.choices.map((_, k) => k).filter((k) => !s.struck.includes(k));
 						const answer = s.choices.indexOf(s.item);
 						const wrong = open.filter((k) => k !== answer);
@@ -311,7 +321,11 @@
 		const nameFor = (i) => `Player ${s.players.indexOf(i) + 1}`;
 
 		return {
-			init({ seats, seed, match, first }) {
+			init({ seats, seed, match, first, opts }) {
+				// The bot level: the player's choice for the match (the platform's opts.botLevel), else the
+				// level already in the state (an heir restored from a snapshot, then a rematch), else the one the game was made with.
+				const okLevel = (v) => (LEVELS.includes(v) ? v : undefined);
+				const lv = (opts && LEVELS.includes(opts.botLevel) ? opts.botLevel : undefined) ?? okLevel(s?.level) ?? okLevel(level) ?? "medium";
 				const ids = seats.map((p) => p.id);
 				// Who guesses first (docs/sdk-v2.md "Who starts"): the platform's
 				// `first`; from an older shell, the seat after the last opener, or a
@@ -336,6 +350,7 @@
 				const straight = prev ? (match ?? 0) > 0 : people === 1 && ids.length > 1;
 				s = {
 					match: (match ?? 0) + 1,
+					level: lv,
 					phase: "setup",
 					opts: cleanOpts(saved),
 					next: null, // the options picked at the end for PLAY AGAIN (setNext)
@@ -576,5 +591,5 @@
 		};
 	}
 
-	globalThis.guessWhatRules = { DEFAULT_OPTS, cleanOpts, TICK_MS, SECS, TURNS, READY_MS, REVEAL_MS, TALLY_MS, WRONG_MS, CHOICES, CLUE_MAX, SCORE, clueProblem, game };
+	globalThis.guessWhatRules = { LEVELS, DEFAULT_OPTS, cleanOpts, TICK_MS, SECS, TURNS, READY_MS, REVEAL_MS, TALLY_MS, WRONG_MS, CHOICES, CLUE_MAX, SCORE, clueProblem, game };
 })();

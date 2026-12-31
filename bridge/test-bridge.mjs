@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 
 new Function(readFileSync(new URL("./bridge-rules.js", import.meta.url), "utf8"))();
+const { bench } = await import("./bench-bridge.mjs");
 const { SUITS, RANKS, cardOf, suitOf, nameOf, trickWinner, contractPoints, penalty, scoreContract, dealPoints, vulnerable, hcp, balanced, game } = globalThis.bridgeRules;
 
 let failures = 0;
@@ -853,6 +854,38 @@ console.log("\nthe page: cards are opaque at rest");
 	const css = src.slice(at, src.indexOf("`;", at)).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");
 	const see = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel, body]) => /face|card|slot|tile/.test(sel) && /(^|[;\s{])opacity\s*:\s*(?!1\b)/.test(body)).map(([, sel]) => sel.trim());
 	check("no card is see-through at rest (dimmed by a filter or a tint instead)", css.length > 1000 && !see.length, see.join(" | "));
+}
+
+console.log("\nthe bot levels");
+{
+	const mk = (opts, level) => {
+		const g = game({ level });
+		g.init({ seats: seatsOf(true), seed: 9, match: 0, first: "p0", opts });
+		return g;
+	};
+	check("no level is medium; opts.botLevel picks it for the match; an unknown one changes nothing", mk(undefined).snapshot().s.level === "medium" && mk({ botLevel: "hard" }).snapshot().s.level === "hard" && mk({ botLevel: "easy" }, "hard").snapshot().s.level === "easy" && mk({ botLevel: "nonsense" }, "hard").snapshot().s.level === "hard");
+	const h = mk(undefined, "hard");
+	const heir = game();
+	heir.restore({ snapshot: JSON.parse(JSON.stringify(h.snapshot())) });
+	check("a restored snapshot keeps the level", heir.snapshot().s.level === "hard");
+
+	// A rematch after a handover: the heir (restored, level hard) inits the next match with no opts.
+	{
+		const rematch = (opts) => {
+			const h = game();
+			h.restore({ snapshot: JSON.parse(JSON.stringify(mk(undefined, "hard").snapshot())) });
+			h.init({ seats: seatsOf(true), seed: 10, match: 1, first: "p1", opts });
+			return h.snapshot().s.level;
+		};
+		check("a rematch init after restore keeps the level (hard stays hard)", rematch(undefined) === "hard" && rematch({}) === "hard" && rematch({ botLevel: "nonsense" }) === "hard");
+		check("a valid opts.botLevel still overrides the restored level on a rematch", rematch({ botLevel: "easy" }) === "easy");
+	}
+	// A level against a level over seeded Chicagos (bench-bridge.mjs): the stronger takes more points a deal.
+	const he = bench(30, "hard", "easy");
+	check(`hard beats easy over 30 Chicagos (${he.perDeal.toFixed(0)} points a deal, won ${he.wins}/30)`, he.perDeal > 0 && he.wins > 15 && he.refused === 0 && he.stuck === 0, JSON.stringify(he));
+	check(`a hard bot's move takes under 30 ms (max ${he.max.toFixed(1)}, p95 ${he.p95.toFixed(1)})`, he.max < 30);
+	const me = bench(40, "medium", "easy");
+	check(`medium beats easy over 40 Chicagos (${me.perDeal.toFixed(0)} points a deal, won ${me.wins}/40)`, me.perDeal > 0 && me.wins > 18 && me.refused === 0 && me.stuck === 0, JSON.stringify(me));
 }
 
 console.log(failures ? `\n${failures} failing` : "\nall passing");

@@ -29,5 +29,6 @@
   "license": "MIT",
   "author": "lokeshmohanty",
   "repo": "https://github.com/lokeshmohanty/card-games",
-  "turnTimer": true
+  "turnTimer": true,
+  "botLevels": true
 }

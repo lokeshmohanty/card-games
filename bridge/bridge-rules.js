@@ -85,6 +85,16 @@
 // sees what its seat may see: its own hand, the auction, the cards played,
 // and the dummy once it is down. Whatever it wants, it makes only a legal
 // call or play (a call that would be refused becomes a pass).
+//
+// Bot levels, `game({ level })` or the platform's `init({ opts: { botLevel } })`
+// (easy | medium | hard, medium unless told; kept in the state for an heir).
+// Easy bids without the competitive calls (no overcalls, doubles or advances)
+// and now and then plays its lowest card. Medium is the bot described above.
+// Hard plays the cards by sampling: the medium bot's card is checked on deals
+// of the hands it cannot see (their counts, the voids shown, the points the
+// auction showed), played out by a quick rule, and replaced only by a card
+// that does better by more than a standard error. bench-bridge.mjs plays one
+// level against another.
 
 (() => {
 	const SUITS = ["clubs", "diamonds", "hearts", "spades"]; // low to high, as they bid
@@ -100,6 +110,9 @@
 	const VULS = ["chicago", "never"];
 	const DEALS = 4; // a Chicago
 	const LOG = 16;
+	const LEVELS = ["easy", "medium", "hard"];
+	const BUDGET = 3000; // plays the hard bot spends on one card: its deals are fewer the more there is to try
+	const Z = 1; // how many standard errors better another card must be to replace the rules of thumb's
 
 	// A card is a number 0–51: its suit × 13 + its rank (0 the 2, 12 the A).
 	const suitOf = (id) => SUITS[Math.floor(id / 13)];
@@ -263,8 +276,15 @@
 	 * player may set the house rules and deal. `last()`: the rules last played
 	 * on the host's phone, or null (the page keeps them in the game's storage).
 	 */
-	function game({ isHost = () => true, last = () => null } = {}) {
+	function game({ isHost = () => true, last = () => null, level = "medium" } = {}) {
 		let s = null;
+
+		/** The bot level of seat `i`: in the state (an heir plays as the host did), one for all or one for each seat; medium when unset. */
+		const levelOf = (i) => {
+			const lv = s?.level ?? "medium";
+			const l = Array.isArray(lv) ? lv[i] : lv;
+			return LEVELS.includes(l) ? l : "medium";
+		};
 
 		const seatOf = (id) => s.seats.indexOf(id);
 		const next = (i) => (i + 1) % 4;
@@ -309,6 +329,7 @@
 			s.tricks = [0, 0];
 			s.played = [];
 			s.ledBy = [[], [], [], []]; // the suits each seat has led, for the bots
+			s.voids = [[], [], [], []]; // the suits each seat has shown it cannot follow (public: it played another)
 			s.outcome = null;
 			event({ kind: "deal", seat: s.dealer, deal: s.deal + 1, hand: s.hand });
 		}
@@ -430,6 +451,7 @@
 			const t = s.turn;
 			s.hands[t].splice(s.hands[t].indexOf(id), 1);
 			if (!s.trick.length) s.ledBy[t].push(suitOf(id));
+			else if (suitOf(id) !== led() && s.voids && !s.voids[t].includes(led())) s.voids[t].push(led());
 			s.trick.push({ seat: t, card: id });
 			s.played.push(id);
 			if (!s.exposed) s.exposed = true; // the opening lead is down: so is the dummy
@@ -690,8 +712,10 @@
 			if (!open) return openingCall(hand);
 			if (open.seat === p && !mine.length) return respond(i, open);
 			if (open.seat === i && bidsBy(i).length === 1 && bidsBy(p).length === 1 && mine.length === 1) return rebid(i, open);
-			if (sideOf(open.seat) !== sideOf(i) && !mine.length && !partnerActs.length) return enter(i);
-			if (sideOf(open.seat) !== sideOf(i) && !mine.length && partnerActs.length) return advance(i);
+			// Easy bots do not know the competitive calls (overcalls, doubles, advancing them): they pass.
+			const easy = levelOf(i) === "easy";
+			if (sideOf(open.seat) !== sideOf(i) && !mine.length && !partnerActs.length) return easy ? PASS : enter(i);
+			if (sideOf(open.seat) !== sideOf(i) && !mine.length && partnerActs.length) return easy ? PASS : advance(i);
 			return place(i);
 		}
 
@@ -1081,7 +1105,8 @@
 			return n;
 		}
 
-		function botPlay() {
+		/** The rules of thumb: what a medium bot plays. */
+		function mediumPlay() {
 			const t = s.turn;
 			const ok = legalOf(t);
 			if (ok.length <= 1) return ok.length ? { play: ok[0] } : null;
@@ -1092,6 +1117,175 @@
 				c = null;
 			}
 			return { play: ok.includes(c) ? c : low(ok) };
+		}
+
+		/** A bot's play for the seat acting now, by its level. */
+		function botPlay() {
+			const me = actorOf(s.turn);
+			const l = levelOf(me);
+			const ok = legalOf(s.turn);
+			if (ok.length <= 1) return ok.length ? { play: ok[0] } : null;
+			if (l === "hard") return searchPlay(me);
+			const pick = mediumPlay();
+			if (l === "easy" && pick) {
+				// A careless player: now and then the lowest card, whatever the situation asks.
+				const r = rng((s.n * 2654435761 + me * 40503 + 7) >>> 0);
+				if (r.next() < 0.22) return { play: low(ok) };
+			}
+			return pick;
+		}
+
+		/** A quick card for the rollouts: win cheaply when it helps, else the lowest; lead the top of the longest suit. */
+		function fastPlay() {
+			const t = s.turn;
+			const ok = legalOf(t);
+			if (ok.length === 1) return ok[0];
+			const trump = trumpSuit();
+			if (!s.trick.length) {
+				let best = ok[0];
+				let bl = -1;
+				for (const x of SUITS) {
+					const cs = ok.filter((c) => suitOf(c) === x);
+					if (cs.length > bl && cs.length) {
+						bl = cs.length;
+						best = top(cs);
+					}
+				}
+				return best;
+			}
+			const w = trickWinner(s.trick, trump);
+			if (sideOf(w) === sideOf(t) && s.trick.length < 4) {
+				// Partner winning: lowest, unless last... (always lowest)
+				return low(ok.filter((c) => suitOf(c) !== trump).length ? ok.filter((c) => suitOf(c) !== trump) : ok);
+			}
+			const win = ok.filter((c) => trickWinner([...s.trick, { seat: t, card: c }], trump) === t);
+			if (win.length) return low(win);
+			const plain = ok.filter((c) => suitOf(c) !== trump);
+			return low(plain.length ? plain : ok);
+		}
+
+		/**
+		 * The hard bot's card: the medium bot's choice checked on deals of the
+		 * hands it cannot see (the count in each, the suits shown void, and the
+		 * points the auction showed), the hand played out by a quick rule, and
+		 * kept unless another card does better by more than one standard error.
+		 */
+		function searchPlay(me) {
+			const pick = mediumPlay();
+			const t = s.turn;
+			const ok = legalOf(t);
+			const visible = new Set([me]);
+			if (s.exposed) visible.add(s.dummy);
+			if (me === s.declarer && s.exposed) visible.add(s.dummy);
+			const hidden = [0, 1, 2, 3].filter((r) => !visible.has(r));
+			const known = new Set(s.played);
+			for (const r of visible) for (const c of s.hands[r]) known.add(c);
+			const pool0 = [];
+			for (let c = 0; c < 52; c++) if (!known.has(c)) pool0.push(c);
+			const sizes = hidden.map((r) => s.hands[r].length);
+			if (pool0.length !== sizes.reduce((a, b) => a + b, 0)) return pick;
+			// What the auction showed: a seat that opened has points; one that passed with nothing bid before it has not.
+			const first = s.auction.findIndex(isBid);
+			const bounds = hidden.map((r) => {
+				const k = s.auction.findIndex((x) => x.seat === r && x.call !== "pass");
+				if (k >= 0 && k === first) return { min: 11, max: 40 };
+				const pk = s.auction.findIndex((x) => x.seat === r && x.call === "pass");
+				if (pk >= 0 && (first < 0 || pk < first)) return { min: 0, max: 12 };
+				return { min: 0, max: 40 };
+			});
+			const remaining = (13 - s.trickNo) * 4 - s.trick.length;
+			const n = Math.max(6, Math.min(24, Math.floor(BUDGET / (ok.length * remaining))));
+			const r = rng((s.n * 2654435761 + me * 40503 + s.trickNo * 97) >>> 0);
+			const real = s;
+			const side = sideOf(me);
+			const dside = sideOf(s.declarer);
+			const got = ok.map(() => []);
+			let worlds = 0;
+			for (let w = 0; w < n; w++) {
+				let hands = null;
+				for (let tries = 0; tries < 24 && !hands; tries++) {
+					const pool = [...pool0];
+					for (let k = pool.length - 1; k > 0; k--) {
+						const j = r.int(k + 1);
+						[pool[k], pool[j]] = [pool[j], pool[k]];
+					}
+					const cap = sizes.slice();
+					const got2 = hidden.map(() => []);
+					let fit = true;
+					for (const c of pool) {
+						const want = hidden.map((_, q) => q).filter((q) => cap[q] > 0 && !(real.voids?.[hidden[q]] ?? []).includes(suitOf(c)));
+						if (!want.length) {
+							fit = false;
+							break;
+						}
+						const q = want[r.int(want.length)];
+						got2[q].push(c);
+						cap[q]--;
+					}
+					if (!fit) continue;
+					const okPts = got2.every((h, q) => {
+						const p = hcp(h) + 0;
+						return p >= bounds[q].min - (tries > 12 ? 99 : 0) && p <= bounds[q].max + (tries > 12 ? 99 : 0);
+					});
+					if (okPts) hands = got2;
+				}
+				if (!hands) continue;
+				worlds++;
+				const base = {
+					phase: "play",
+					house: { ...real.house },
+					dealer: real.dealer,
+					deal: real.deal,
+					hand: real.hand,
+					hands: [0, 1, 2, 3].map((q) => (hidden.includes(q) ? hands[hidden.indexOf(q)] : [...real.hands[q]])),
+					contract: { ...real.contract },
+					declarer: real.declarer,
+					dummy: real.dummy,
+					exposed: real.exposed,
+					auction: real.auction,
+					turn: real.turn,
+					trick: real.trick.map((p) => ({ ...p })),
+					trickNo: real.trickNo,
+					tricks: [...real.tricks],
+					played: [...real.played],
+					ledBy: real.ledBy.map((a) => [...a]),
+					voids: (real.voids ?? [[], [], [], []]).map((a) => [...a]),
+					score: [0, 0],
+					partials: [...real.partials],
+					history: [],
+					log: [],
+					n: 0,
+					last: null,
+					outcome: null,
+					seats: real.seats,
+					level: real.level,
+				};
+				try {
+					for (let k = 0; k < ok.length; k++) {
+						s = { ...base, hands: base.hands.map((h) => [...h]), trick: base.trick.map((p) => ({ ...p })), tricks: [...base.tricks], played: [...base.played], ledBy: base.ledBy.map((a) => [...a]), voids: base.voids.map((a) => [...a]), partials: [...base.partials], score: [0, 0], history: [], log: [] };
+						play(ok[k]);
+						for (let g = 0; g < 60 && s.phase === "play"; g++) play(fastPlay());
+						const margin = s.tricks[dside] - (s.contract.level + 6);
+						const u = (margin >= 0 ? 2 : -2) + margin * 0.5;
+						got[k].push(side === dside ? u : -u);
+					}
+				} finally {
+					s = real;
+				}
+			}
+			if (worlds < 2) return pick;
+			const mean = (k) => got[k].reduce((a, b) => a + b, 0) / got[k].length;
+			let bk = 0;
+			for (let k = 1; k < ok.length; k++) if (mean(k) > mean(bk)) bk = k;
+			const pk = ok.indexOf(pick?.play);
+			if (pk < 0) return { play: ok[bk] };
+			if (pk !== bk) {
+				const d = got[bk].map((x, w) => x - got[pk][w]);
+				const md = d.reduce((a, b) => a + b, 0) / d.length;
+				const se = Math.sqrt(d.reduce((a, b) => a + (b - md) * (b - md), 0) / Math.max(1, d.length - 1) / d.length);
+				if (md - Z * se > 0) return { play: ok[bk] };
+			}
+			return pick;
 		}
 
 		/** The card to lead from `cs` (one suit, high to low): top of a sequence, top of a doubleton, fourth best (or low) from an honour, else the top. */
@@ -1297,7 +1491,11 @@
 		}
 
 		return {
-			init({ seats, seed, match, first }) {
+			init({ seats, seed, match, first, opts }) {
+				// The bot level: the player's choice for the match (the platform's opts.botLevel), else the
+				// level already in the state (an heir restored from a snapshot, then a rematch), else the one the game was made with.
+				const okLevel = (v) => (LEVELS.includes(v) || Array.isArray(v) ? v : undefined);
+				const lv = (opts && LEVELS.includes(opts.botLevel) ? opts.botLevel : undefined) ?? okLevel(s?.level) ?? okLevel(level) ?? "medium";
 				const ids = seats.map((p) => p.id);
 				// Who starts (docs/sdk-v2.md): the dealer calls first, so `first`
 				// deals; from an older shell, the deal moves on one seat from the
@@ -1320,6 +1518,7 @@
 				s = {
 					match: (match ?? 0) + 1,
 					phase: "setup",
+					level: Array.isArray(lv) ? [...lv] : lv,
 					house: cleanHouse(saved),
 					next: null, // the rules picked at the end for PLAY AGAIN (setNext)
 					seats: ids,
@@ -1518,6 +1717,7 @@
 		ROUNDS,
 		VULS,
 		DEALS,
+		LEVELS,
 		suitOf,
 		rankOf,
 		order,

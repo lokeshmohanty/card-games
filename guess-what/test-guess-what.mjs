@@ -235,6 +235,56 @@ console.log("\nbots give clues and guess");
 	check(`bots guess right most of the time (${rights} of 80 rounds)`, rights >= 50);
 }
 
+console.log("\nbot levels");
+{
+	// One person (always right) and three bots, 20 seeded games, at each level: the bots' pace and how surely they pick.
+	const run = (level, opts) => {
+		let rights = 0;
+		for (let seed = 1; seed <= 20; seed++) {
+			const b = game({ now, level, last: () => ({ secs: 45, turns: 1 }) });
+			b.init({ seats: [{ id: "p0", bot: false }, ...[1, 2, 3].map((i) => ({ id: `bot_${i}`, bot: true }))], seed, match: 0, first: "bot_1", opts });
+			for (let k = 0; k < 2000 && b.view({ seat: null }).phase !== "over"; k++) {
+				const w = b.view({ seat: null });
+				if (w.phase === "guess" && w.guesser === 0) b.apply({ action: { pick: answerOf(b) }, by: "p0" });
+				pass(b, 500);
+			}
+			rights += b.snapshot().s.rights;
+		}
+		return rights;
+	};
+	const [e, m, h] = ["easy", "medium", "hard"].map((l) => run(l));
+	check(`harder bots guess right more often (easy ${e}, medium ${m}, hard ${h} of 80 rounds)`, e < m && m <= h && h >= 70, `${e} ${m} ${h}`);
+	check("opts.botLevel picks the level; it is in the state; an unknown one changes nothing", (() => {
+		const mk = (o, l) => {
+			const g = game({ now, level: l });
+			g.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 3, match: 0, opts: o });
+			return g;
+		};
+		const heir = game({ now });
+		heir.restore({ snapshot: JSON.parse(JSON.stringify(mk({ botLevel: "hard" }).snapshot())) });
+		return mk(undefined).snapshot().s.level === "medium" && mk({ botLevel: "easy" }, "hard").snapshot().s.level === "easy" && mk({ botLevel: "x" }, "hard").snapshot().s.level === "hard" && heir.snapshot().s.level === "hard";
+	})());
+	check("a rematch init after restore keeps the level (hard stays hard); a valid opts.botLevel overrides it", (() => {
+		const rematch = (opts) => {
+			const h = game({ now });
+			h.restore({ snapshot: JSON.parse(JSON.stringify(mkHard().snapshot())) });
+			h.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 4, match: 1, opts });
+			return h.snapshot().s.level;
+		};
+		const mkHard = () => {
+			const g = game({ now, level: "hard" });
+			g.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 3, match: 0 });
+			return g;
+		};
+		return rematch(undefined) === "hard" && rematch({ botLevel: "x" }) === "hard" && rematch({ botLevel: "easy" }) === "easy";
+	})());
+	check("a per-seat array is not a Guess What level: it is medium (one level for the table)", (() => {
+		const g = game({ now, level: ["easy", "hard"] });
+		g.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 3, match: 0 });
+		return g.snapshot().s.level === "medium";
+	})());
+}
+
 console.log("\none phone");
 {
 	const g = game({ now, last: () => ({ secs: 30, turns: 1 }) });
