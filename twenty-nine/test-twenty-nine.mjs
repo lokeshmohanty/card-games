@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 
 new Function(readFileSync(new URL("./twenty-nine-rules.js", import.meta.url), "utf8"))();
 const { SUITS, RANKS, pointsOf, cardOf, trickWinner, game } = globalThis.twentyNineRules;
+const { bench } = await import("./bench-twenty-nine.mjs");
 
 let failures = 0;
 const check = (label, ok, detail = "") => {
@@ -26,8 +27,8 @@ const C = (txt) => {
 const v = (g, seat = "p0") => g.view({ seat });
 
 /** A game dealt and edited by `edit(s)` (dealer 3, so seat 0 bids and leads first). */
-function table(edit, house = {}, bots = false) {
-	const g = game();
+function table(edit, house = {}, bots = false, level) {
+	const g = game({ level });
 	g.init({ seats: seatsOf(bots), seed: 11, match: 0, first: "p0" });
 	g.apply({ action: { house }, by: "p0" });
 	g.apply({ action: { start: true }, by: "p0" });
@@ -474,6 +475,80 @@ console.log("\nthe bots bid and play sensibly, and finish games");
 		s.hands[2] = ["Ac"].map(C);
 	});
 	check("the bidder who can't follow a trick with points shows its trump", bidder.bot({ seat: "p3" })?.reveal === true);
+}
+
+console.log("\nthe bots count the cards, and beat the easy bot");
+{
+	// Full deals (every card in someone's hand), so the hard bot's search applies.
+	const cardsAre32 = (hands, extra) => new Set([...hands.flat(), ...extra]).size === 32;
+	for (const level of ["medium", "hard"]) {
+		// (a) Void, an opponent winning a trick with no points, the trump shown: ruff with the lowest trump.
+		const aHands = [["Js", "Qs", "Ah", "Kh", "Jd", "9d", "Ac"], ["9s", "As", "10h", "Qd", "Jc", "9c", "10c"], ["10s", "Jh", "9h", "Kd", "8d", "7d", "7c"], ["7h", "8h", "Qh", "Ad", "10d", "Kc", "Qc", "8c"]];
+		const a = table(
+			(st) => {
+				inPlay(st, aHands, { bidder: 1, bid: 16, trump: "hearts", turn: 3 });
+				st.revealed = true;
+				st.trick = [{ seat: 0, card: C("Ks") }, { seat: 1, card: C("8s") }, { seat: 2, card: C("7s") }];
+			},
+			{},
+			true,
+			level,
+		);
+		check(`${level}: the pack in the test is whole`, cardsAre32(aHands, ["Ks", "8s", "7s"]));
+		const pa = a.bot({ seat: "p3" });
+		check(`${level}: void, an opponent winning a trick with no points, the trump shown: ruffs with the lowest trump`, pa?.play === C("7h"), JSON.stringify(pa));
+
+		// (b) The bidder with the J and 9 of the trump leads them (the J first).
+		const bHands = [["Jh", "9h", "Ks", "Qs", "8d", "7d", "Ac"], ["Js", "As", "8s", "Ah", "Jd", "Ad", "9c", "Kc"], ["9s", "10s", "7s", "10h", "Kh", "9d", "Qd", "Jc"], ["Qh", "8h", "10d", "Kd", "10c", "Qc", "8c", "7c"]];
+		const b = table(
+			(st) => {
+				inPlay(st, bHands, { bidder: 0, bid: 20, trump: "hearts", aside: "7h", turn: 0 });
+			},
+			{},
+			true,
+			level,
+		);
+		check(`${level}: the pack in the test is whole (b)`, cardsAre32(bHands, ["7h"]));
+		const pb = b.bot({ seat: "p0" });
+		check(`${level}: the bidder with J and 9 of the trump leads the J`, pb?.play === C("Jh"), JSON.stringify(pb));
+
+		// (c) Void, the bidding side winning a trick with points, the trump hidden: ask for it.
+		const cHands = [["Jh", "Kh", "Js", "9d", "Ad", "Jc"], ["Ks", "Qs", "8s", "9h", "7h", "Ac", "Kc", "Qc"], ["9s", "As", "10s", "Ah", "10h", "Qh", "Kd", "Qd"], ["7s", "10d", "8d", "7d", "9c", "10c", "8c", "7c"]];
+		const c = table(
+			(st) => {
+				inPlay(st, cHands, { bidder: 0, bid: 18, trump: "hearts", aside: "8h", turn: 1 });
+				st.trick = [{ seat: 0, card: C("Jd") }];
+			},
+			{},
+			true,
+			level,
+		);
+		check(`${level}: the pack in the test is whole (c)`, cardsAre32(cHands, ["Jd", "8h"]));
+		const pc = c.bot({ seat: "p1" });
+		check(`${level}: void, opponents winning a trick with points, the trump hidden: asks for it`, pc?.reveal === true, JSON.stringify(pc));
+	}
+	// Played out, the counting bots finish every hand without a move refused.
+	let refused = 0;
+	for (const level of ["medium", "hard"]) {
+		for (let seed = 1; seed <= 6; seed++) {
+			const g = game({ level });
+			g.init({ seats: seatsOf(true), seed: seed * 6007, match: 0 });
+			for (let k = 0; k < 2000 && !g.result(); k++) {
+				const w = g.view({ seat: null });
+				if (w.phase === "hand-over") {
+					g.apply({ action: { next: w.hand }, by: "p0" });
+					continue;
+				}
+				const [who] = g.turn();
+				if (g.apply({ action: g.bot({ seat: who }), by: who }) != null) refused++;
+			}
+			if (!g.result()) refused += 1000;
+		}
+	}
+	check("medium and hard bot games finish with no refused move", refused === 0, `${refused}`);
+	// The strength benchmark (twenty-nine/bench-twenty-nine.mjs): the hard bot against the easy one, seats swapped.
+	const r = bench(400, "hard");
+	check(`the hard bot takes over 55% of the game points against the easy one (${(r.win * 100).toFixed(1)}% of 400 hands)`, r.win > 0.55 && r.refused === 0 && r.stuck === 0, JSON.stringify(r));
 }
 
 console.log("\nbots left on turn by their own move, and seats that leave");
