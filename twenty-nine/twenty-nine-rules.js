@@ -58,8 +58,7 @@
 // out by the easy bot), and bids by how often its hand makes the bid on deals
 // of the rest of the pack. Hard does the same on 24 deals. They read only their
 // own hand and what is public (`s.done`, the tricks played, is kept for that),
-// and the hidden trump only through `knownTrump`. The level is not saved state:
-// an heir restores with the level it was made with. bench-twenty-nine.mjs plays
+// and the hidden trump only through `knownTrump`. The level is in the saved state, so an heir plays as the host did. bench-twenty-nine.mjs plays
 // one level against another.
 
 (() => {
@@ -368,7 +367,8 @@
 		// the first bot written, kept as it was; medium and hard count the cards.
 		// `level` is one for every bot, or one for each seat.
 		const levelOf = (i) => {
-			const l = Array.isArray(level) ? level[i] : level;
+			const lv = s?.level ?? "medium"; // in the state, so an heir plays as the host did; an old snapshot has none
+			const l = Array.isArray(lv) ? lv[i] : lv;
 			return LEVELS.includes(l) ? l : "medium";
 		};
 		const clever = (i) => levelOf(i) !== "easy"; // medium and hard bid and choose the trump alike
@@ -806,6 +806,7 @@
 					last: null,
 					outcome: null,
 					seats: [...s.seats],
+					level: s.level,
 				};
 				worlds++;
 				for (const g of got) g[worlds - 1] = -2;
@@ -899,6 +900,7 @@
 						last: null,
 						outcome: null,
 						seats: real.seats,
+						level: real.level,
 					};
 					s = cloneSim(base);
 					if (move(hardTrump(i), i) != null) continue;
@@ -977,6 +979,7 @@
 					house: cleanHouse(saved),
 					next: null, // the rules picked at the end for PLAY AGAIN (setNext)
 					seats: ids,
+					level: Array.isArray(level) ? [...level] : level,
 					// A PERSON beside the host (`local`, docs/sdk-v2.md "People on the
 					// host's phone") is a bot id the platform plays for them: not a bot here,
 					// so carryOn never finishes their turn for them (Rummy's discard after a draw).

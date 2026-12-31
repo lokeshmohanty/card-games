@@ -546,6 +546,24 @@ console.log("\nthe bots count the cards, and beat the easy bot");
 	check("no level given is medium (it ruffs the empty trick like an explicit medium)", levelMove(undefined) === C("7h") && levelMove("medium") === C("7h"));
 	check("opts.botLevel \"easy\" makes the bots easy (it does not ruff an empty trick)", levelMove(undefined, { botLevel: "easy" }) !== C("7h") && levelMove("hard", { botLevel: "easy" }) !== C("7h"));
 	check("an unknown or missing opts.botLevel leaves the level as made", levelMove(undefined, { botLevel: "nonsense" }) === C("7h") && levelMove("easy", {}) !== C("7h") && levelMove("easy", { botLevel: "hard" }) === C("7h"));
+	// The level is in the state: an heir restoring a snapshot plays at the level the host chose.
+	{
+		const h = game({ level: "hard" });
+		h.init({ seats: seatsOf(true), seed: 5, match: 0, first: "p0" });
+		const snap = JSON.parse(JSON.stringify(h.snapshot()));
+		const heir = game(); // would be medium if the level were not saved
+		heir.restore({ snapshot: snap });
+		check("a restored snapshot keeps the level (hard stays hard)", heir.snapshot().s.level === "hard");
+		const o = game();
+		o.init({ seats: seatsOf(true), seed: 5, match: 0, first: "p0", opts: { botLevel: "easy" } });
+		check("opts.botLevel is kept in the state too", o.snapshot().s.level === "easy");
+		const g = table(aPos, {}, true, "easy");
+		const old = JSON.parse(JSON.stringify(g.snapshot()));
+		delete old.s.level;
+		const o2 = game({ level: "easy" });
+		o2.restore({ snapshot: old });
+		check("an old snapshot with no level plays medium (it ruffs the empty trick)", o2.bot({ seat: "p3" })?.play === C("7h"));
+	}
 	// A finished game is never level (one side scores a hand), so there is no draw to rank.
 	{
 		let level = 0;
