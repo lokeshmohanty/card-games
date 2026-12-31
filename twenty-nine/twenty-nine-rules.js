@@ -49,6 +49,18 @@
 // shown, a player holding its K and Q whose side has won a trick may show the
 // pair on their turn. Shown by the bidding side, the bid drops by 4 (not
 // under 16); by the other side, it rises by 4 (not over 28). Once a hand.
+//
+// The bots come in three strengths, `game({ level })` (one for all, or one per
+// seat; medium unless told) or, from the platform, `init({ opts: { botLevel } })`
+// for the match. Easy is the first bot written, kept as it was. Medium counts
+// the cards (each suit's boss, the voids shown, the trump as it knows it),
+// checks its rules of thumb on 8 deals of the cards still out (the hand played
+// out by the easy bot), and bids by how often its hand makes the bid on deals
+// of the rest of the pack. Hard does the same on 24 deals. They read only their
+// own hand and what is public (`s.done`, the tricks played, is kept for that),
+// and the hidden trump only through `knownTrump`. The level is not saved state:
+// an heir restores with the level it was made with. bench-twenty-nine.mjs plays
+// one level against another.
 
 (() => {
 	const SUITS = ["spades", "hearts", "diamonds", "clubs"];
