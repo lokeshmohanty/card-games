@@ -1492,8 +1492,10 @@
 
 		return {
 			init({ seats, seed, match, first, opts }) {
-				// The player's choice for the match (the platform's opts.botLevel), else the level the game was made with.
-				if (opts && LEVELS.includes(opts.botLevel)) level = opts.botLevel;
+				// The bot level: the player's choice for the match (the platform's opts.botLevel), else the
+				// level already in the state (an heir restored from a snapshot, then a rematch), else the one the game was made with.
+				const okLevel = (v) => (LEVELS.includes(v) || Array.isArray(v) ? v : undefined);
+				const lv = (opts && LEVELS.includes(opts.botLevel) ? opts.botLevel : undefined) ?? okLevel(s?.level) ?? okLevel(level) ?? "medium";
 				const ids = seats.map((p) => p.id);
 				// Who starts (docs/sdk-v2.md): the dealer calls first, so `first`
 				// deals; from an older shell, the deal moves on one seat from the
@@ -1516,7 +1518,7 @@
 				s = {
 					match: (match ?? 0) + 1,
 					phase: "setup",
-					level: Array.isArray(level) ? [...level] : level,
+					level: Array.isArray(lv) ? [...lv] : lv,
 					house: cleanHouse(saved),
 					next: null, // the rules picked at the end for PLAY AGAIN (setNext)
 					seats: ids,

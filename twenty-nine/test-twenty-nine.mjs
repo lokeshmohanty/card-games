@@ -554,6 +554,16 @@ console.log("\nthe bots count the cards, and beat the easy bot");
 		const heir = game(); // would be medium if the level were not saved
 		heir.restore({ snapshot: snap });
 		check("a restored snapshot keeps the level (hard stays hard)", heir.snapshot().s.level === "hard");
+		{
+			const rematch = (opts) => {
+				const r = game();
+				r.restore({ snapshot: JSON.parse(JSON.stringify(h.snapshot())) });
+				r.init({ seats: seatsOf(true), seed: 6, match: 1, first: "p1", opts });
+				return r.snapshot().s.level;
+			};
+			check("a rematch init after restore keeps the level (hard stays hard)", rematch(undefined) === "hard" && rematch({ botLevel: "nonsense" }) === "hard");
+			check("a valid opts.botLevel still overrides the restored level on a rematch", rematch({ botLevel: "easy" }) === "easy");
+		}
 		const o = game();
 		o.init({ seats: seatsOf(true), seed: 5, match: 0, first: "p0", opts: { botLevel: "easy" } });
 		check("opts.botLevel is kept in the state too", o.snapshot().s.level === "easy");

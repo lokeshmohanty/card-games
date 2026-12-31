@@ -868,6 +868,18 @@ console.log("\nthe bot levels");
 	const heir = game();
 	heir.restore({ snapshot: JSON.parse(JSON.stringify(h.snapshot())) });
 	check("a restored snapshot keeps the level", heir.snapshot().s.level === "hard");
+
+	// A rematch after a handover: the heir (restored, level hard) inits the next match with no opts.
+	{
+		const rematch = (opts) => {
+			const h = game();
+			h.restore({ snapshot: JSON.parse(JSON.stringify(mk(undefined, "hard").snapshot())) });
+			h.init({ seats: seatsOf(true), seed: 10, match: 1, first: "p1", opts });
+			return h.snapshot().s.level;
+		};
+		check("a rematch init after restore keeps the level (hard stays hard)", rematch(undefined) === "hard" && rematch({}) === "hard" && rematch({ botLevel: "nonsense" }) === "hard");
+		check("a valid opts.botLevel still overrides the restored level on a rematch", rematch({ botLevel: "easy" }) === "easy");
+	}
 	// A level against a level over seeded Chicagos (bench-bridge.mjs): the stronger takes more points a deal.
 	const he = bench(30, "hard", "easy");
 	check(`hard beats easy over 30 Chicagos (${he.perDeal.toFixed(0)} points a deal, won ${he.wins}/30)`, he.perDeal > 0 && he.wins > 15 && he.refused === 0 && he.stuck === 0, JSON.stringify(he));

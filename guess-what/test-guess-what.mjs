@@ -264,6 +264,25 @@ console.log("\nbot levels");
 		heir.restore({ snapshot: JSON.parse(JSON.stringify(mk({ botLevel: "hard" }).snapshot())) });
 		return mk(undefined).snapshot().s.level === "medium" && mk({ botLevel: "easy" }, "hard").snapshot().s.level === "easy" && mk({ botLevel: "x" }, "hard").snapshot().s.level === "hard" && heir.snapshot().s.level === "hard";
 	})());
+	check("a rematch init after restore keeps the level (hard stays hard); a valid opts.botLevel overrides it", (() => {
+		const rematch = (opts) => {
+			const h = game({ now });
+			h.restore({ snapshot: JSON.parse(JSON.stringify(mkHard().snapshot())) });
+			h.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 4, match: 1, opts });
+			return h.snapshot().s.level;
+		};
+		const mkHard = () => {
+			const g = game({ now, level: "hard" });
+			g.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 3, match: 0 });
+			return g;
+		};
+		return rematch(undefined) === "hard" && rematch({ botLevel: "x" }) === "hard" && rematch({ botLevel: "easy" }) === "easy";
+	})());
+	check("a per-seat array is not a Guess What level: it is medium (one level for the table)", (() => {
+		const g = game({ now, level: ["easy", "hard"] });
+		g.init({ seats: [{ id: "p0", bot: false }, { id: "bot_1", bot: true }], seed: 3, match: 0 });
+		return g.snapshot().s.level === "medium";
+	})());
 }
 
 console.log("\none phone");

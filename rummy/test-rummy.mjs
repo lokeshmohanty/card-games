@@ -999,6 +999,18 @@ console.log("\nthe bot levels");
 	const heir = game();
 	heir.restore({ snapshot: JSON.parse(JSON.stringify(mk(undefined, "hard").snapshot())) });
 	check("a restored snapshot keeps the level", heir.snapshot().s.level === "hard");
+
+	// A rematch after a handover: the heir (restored, level hard) inits the next match with no opts.
+	{
+		const rematch = (opts) => {
+			const h = game();
+			h.restore({ snapshot: JSON.parse(JSON.stringify(mk(undefined, "hard").snapshot())) });
+			h.init({ seats: seatsOf(4, true), seed: 10, match: 1, first: "p1", opts });
+			return h.snapshot().s.level;
+		};
+		check("a rematch init after restore keeps the level (hard stays hard)", rematch(undefined) === "hard" && rematch({}) === "hard" && rematch({ botLevel: "nonsense" }) === "hard");
+		check("a valid opts.botLevel still overrides the restored level on a rematch", rematch({ botLevel: "easy" }) === "easy");
+	}
 	// A level against a level over seeded one-deal games (bench-rummy.mjs): the stronger's count is lower.
 	const he = bench(200, "hard", "easy");
 	check(`hard beats easy over 200 deals (count ${he.ours.toFixed(1)} against ${he.theirs.toFixed(1)}, out first ${he.wins}/${he.played})`, he.ours < he.theirs - 3 && he.wins > 0.5 * he.played && he.refused === 0 && he.stuck === 0, JSON.stringify(he));

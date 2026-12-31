@@ -322,8 +322,10 @@
 
 		return {
 			init({ seats, seed, match, first, opts }) {
-				// The player's choice for the match (the platform's opts.botLevel), else the level the game was made with.
-				if (opts && LEVELS.includes(opts.botLevel)) level = opts.botLevel;
+				// The bot level: the player's choice for the match (the platform's opts.botLevel), else the
+				// level already in the state (an heir restored from a snapshot, then a rematch), else the one the game was made with.
+				const okLevel = (v) => (LEVELS.includes(v) ? v : undefined);
+				const lv = (opts && LEVELS.includes(opts.botLevel) ? opts.botLevel : undefined) ?? okLevel(s?.level) ?? okLevel(level) ?? "medium";
 				const ids = seats.map((p) => p.id);
 				// Who guesses first (docs/sdk-v2.md "Who starts"): the platform's
 				// `first`; from an older shell, the seat after the last opener, or a
@@ -348,7 +350,7 @@
 				const straight = prev ? (match ?? 0) > 0 : people === 1 && ids.length > 1;
 				s = {
 					match: (match ?? 0) + 1,
-					level,
+					level: lv,
 					phase: "setup",
 					opts: cleanOpts(saved),
 					next: null, // the options picked at the end for PLAY AGAIN (setNext)
