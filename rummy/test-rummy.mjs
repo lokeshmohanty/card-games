@@ -15,6 +15,7 @@
 import { readFileSync } from "node:fs";
 
 new Function(readFileSync(new URL("./rummy-rules.js", import.meta.url), "utf8"))();
+const { bench } = await import("./bench-rummy.mjs");
 const R = globalThis.rummyRules;
 const { SUITS, RANKS, PRINTED, CARDS, isPrinted, suitOf, rankOf, isJoker, valueOf, cardOf, nameOf, faceOf, wildFor, classify, declaration, count, findDeclaration, game } = R;
 
@@ -985,6 +986,27 @@ console.log("\nthe page: cards are opaque at rest");
 	const css = src.slice(at, src.indexOf("`;", at)).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");
 	const see = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, sel, body]) => /face|card|slot|tile/.test(sel) && /(^|[;\s{])opacity\s*:\s*(?!1\b)/.test(body)).map(([, sel]) => sel.trim());
 	check("no card is see-through at rest (dimmed by a filter or a tint instead)", css.length > 1000 && !see.length, see.join(" | "));
+}
+
+console.log("\nthe bot levels");
+{
+	const mk = (opts, level) => {
+		const g = game({ level });
+		g.init({ seats: seatsOf(4, true), seed: 9, match: 0, first: "p0", opts });
+		return g;
+	};
+	check("no level is medium; opts.botLevel picks it for the match; an unknown one changes nothing", mk(undefined).snapshot().s.level === "medium" && mk({ botLevel: "hard" }).snapshot().s.level === "hard" && mk({ botLevel: "easy" }, "hard").snapshot().s.level === "easy" && mk({ botLevel: "nonsense" }, "hard").snapshot().s.level === "hard");
+	const heir = game();
+	heir.restore({ snapshot: JSON.parse(JSON.stringify(mk(undefined, "hard").snapshot())) });
+	check("a restored snapshot keeps the level", heir.snapshot().s.level === "hard");
+	// A level against a level over seeded one-deal games (bench-rummy.mjs): the stronger's count is lower.
+	const he = bench(200, "hard", "easy");
+	check(`hard beats easy over 200 deals (count ${he.ours.toFixed(1)} against ${he.theirs.toFixed(1)}, out first ${he.wins}/${he.played})`, he.ours < he.theirs - 3 && he.wins > 0.5 * he.played && he.refused === 0 && he.stuck === 0, JSON.stringify(he));
+	check(`a bot's move takes under 30 ms (max ${he.max.toFixed(1)}, p95 ${he.p95.toFixed(1)})`, he.max < 30);
+	const me = bench(200, "medium", "easy");
+	check(`medium beats easy over 200 deals (count ${me.ours.toFixed(1)} against ${me.theirs.toFixed(1)}, out first ${me.wins}/${me.played})`, me.ours < me.theirs - 3 && me.refused === 0 && me.stuck === 0, JSON.stringify(me));
+	const hm = bench(300, "hard", "medium");
+	check(`hard has the lower count than medium over 300 deals (${hm.ours.toFixed(1)} against ${hm.theirs.toFixed(1)})`, hm.ours < hm.theirs - 1 && hm.refused === 0 && hm.stuck === 0, JSON.stringify(hm));
 }
 
 console.log(failures ? `\n${failures} failing` : "\nall passing");
